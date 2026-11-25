@@ -1,4 +1,4 @@
 ---
 title: Writing
-headline: Technical write-ups
+headline: Writing
 ---

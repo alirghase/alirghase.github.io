@@ -1,7 +1,21 @@
 ---
 title: About
-headline: About me
+headline: About
 ---
-I'm on a graduate scheme in banking. I started in data engineering and now work as a machine learning engineer, on AI agents on Google Cloud.
+I'm Ali, a machine learning engineer on a graduate scheme in banking. I started in data engineering and now build AI agents on Google Cloud.
 
-Certifications: Google Cloud Professional Machine Learning Engineer and Professional Data Engineer (2026).
+## What I work on
+Agents that do real work on real data, and the tests that show how well they do it. Outside work I'm building [[projects/index|Agent Labs]]: eight agents on free public data, from Parliament's records to flood warnings, each ending in one measured result.
+
+## How I work
+- **Every claim gets a number, and every number gets its range.** A result without an interval is an anecdote.
+- **More than one model.** Each experiment runs on at least three models from two providers, one of them open-weight, so the result says something about the method, not about one model.
+- **Public data, linked to the source.** Every answer an agent gives points back to the record it came from.
+- **I write the core of each agent myself,** and I can explain any line of it.
+
+## Writing
+Every lab ends in a write-up, published here and in my newsletter, [Ground Truth](https://alirghase.substack.com).
+
+## Certifications
+- Google Cloud Professional Machine Learning Engineer (2026)
+- Google Cloud Professional Data Engineer (2026)
