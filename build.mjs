@@ -17,6 +17,7 @@ const LINKEDIN = 'https://www.linkedin.com/in/arghasemi/';
 const CONTACT = [
   ['LinkedIn', LINKEDIN],
   ['GitHub', 'https://github.com/alirghase'],
+  ['Ground Truth', 'https://alirghase.substack.com'],
 ];
 const KATEX = JSON.parse(fs.readFileSync('node_modules/katex/package.json', 'utf8')).version;
 const MERMAID = '11.6.0';
@@ -31,21 +32,42 @@ function walk(dir, keep) {
   });
 }
 
+// Obsidian conventions: the file name is the title unless `title:` says otherwise, file names can
+// have spaces and capitals (the web address is made tidy), properties can hold [[links]], and a
+// note doesn't need a date (the file's last change is used).
+const kebab = s => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const ymd = d => d.toISOString().slice(0, 10);
+
 function readNote(file) {
-  const raw = fs.readFileSync(file, 'utf8');
+  const raw = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
   const m = raw.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
   let fm = {};
   try { fm = m ? YAML.parse(m[1]) || {} : {}; }
   catch (e) { throw new Error(`The properties of ${file} don't parse (${e.message.split('\n')[0]}). A value with ": " in it needs quotes.`); }
-  const body = m ? m[2] : raw;
+  // Empty properties (`result:` with nothing after it) count as not set.
+  for (const k of Object.keys(fm)) if (fm[k] === null || fm[k] === '') delete fm[k];
+  let body = m ? m[2] : raw;
   const rel = path.relative(SRC, file).replace(/\.md$/, '');
-  const slug = rel === 'index' ? '' : rel.replace(/\/index$/, '');
-  return { rel, slug, fm, body, base: path.basename(rel) === 'index' ? path.basename(slug) || 'index' : path.basename(rel) };
+  const name = path.basename(rel);
+  const slugRel = rel.split('/').map(kebab).join('/');
+  const slug = rel === 'index' ? '' : slugRel.replace(/(^|\/)index$/, '');
+  if (name !== 'index') fm.title ??= name;
+  fm.date ??= ymd(fs.statSync(file).mtime);
+  if (fm.date instanceof Date) fm.date = ymd(fm.date);
+  // A "# Heading" on the first line repeats the title: the page already shows it.
+  body = body.replace(/^\s*# [^\n]*\n/, '');
+  return { rel, slug, fm, body, name, base: name === 'index' ? path.basename(slug) || 'index' : name };
 }
 
 const notes = walk(SRC, n => n.endsWith('.md')).map(readNote).filter(n => !n.fm.draft);
-const bySlug = Object.fromEntries(notes.map(n => [n.slug, n]));
+const bySlug = {};
+for (const n of notes) {
+  if (bySlug[n.slug] !== undefined) throw new Error(`"${n.rel}" and "${bySlug[n.slug].rel}" would have the same web address. Rename one.`);
+  bySlug[n.slug] = n;
+}
 const url = slug => '/' + (slug ? slug + '/' : '');
+// A note's web address from a [[link]], a link in a property ("[[Parliament Watch]]") or a path.
+const target = v => String(v ?? '').trim().replace(/^\[\[|\]\]$/g, '').split('|')[0].split('#')[0].trim();
 
 // Images anywhere in content/ are served from /assets/, found by file name the way Obsidian finds them.
 const assets = {};
@@ -60,12 +82,14 @@ const assetUrl = name => {
   return '/assets/' + encodeURIComponent(base);
 };
 
-function resolve(target) {
-  const t = target.trim().replace(/\.md$/, '').replace(/\/index$/, '');
-  if (t === 'index') return '';
+// Finds the note a link points to, ignoring case like Obsidian does.
+function resolve(link) {
+  const t = target(link).replace(/\.md$/, '').replace(/\/index$/, '');
+  if (t === 'index' || t === '') return '';
   if (t in bySlug) return t;
-  const hit = notes.find(n => n.base === path.basename(t));
-  if (!hit) throw new Error(`Link to a missing note: [[${target}]]`);
+  const low = t.toLowerCase(), last = path.basename(low);
+  const hit = notes.find(n => n.rel.toLowerCase() === low) || notes.find(n => n.base.toLowerCase() === last) || notes.find(n => n.slug === kebab(last));
+  if (!hit) throw new Error(`Link to a missing note: [[${link}]]`);
   return hit.slug;
 }
 
@@ -99,8 +123,27 @@ function obsidian(src) {
       return `[${label || t || (h ? h.slice(1) : '')}](${t ? url(resolve(t)) : ''}${anchor})`;
     })
     // ==highlight==
-    .replace(/==([^=\n]+)==/g, '<mark>$1</mark>'));
+    .replace(/==([^=\n]+)==/g, '<mark>$1</mark>')
+    // ![alt|300](plot.png): a width, Obsidian's way
+    .replace(/!\[([^\]|]*)\|(\d+)(?:x\d+)?\]\((<[^>]+>|[^)\s]+)\)/g, (_, alt, w, src) => `![${alt}](<asset:${src.replace(/^<|>$/g, '')}#w=${w}>)`)
+    // block ids (^abc123) at the end of a line are for linking inside Obsidian only
+    .replace(/[ \t]\^[A-Za-z0-9-]+[ \t]*$/gm, '')
+    // #tags in the text become quiet labels
+    .replace(/(^|[ \t])#([A-Za-z][\w/-]*)(?![^\[]*\]\()/gm, '$1<span class="tag">#$2</span>'));
 }
+
+// Inline footnotes, ^[like this], become ordinary numbered footnotes at the end.
+function inlineFootnotes(src) {
+  const notesOut = [];
+  const body = outsideCode(src, s => s.replace(/\^\[([^\]]+)\]/g, (_, t) => { notesOut.push(t); return `[^n${notesOut.length}]`; }));
+  return notesOut.length ? body + '\n\n' + notesOut.map((t, i) => `[^n${i + 1}]: ${t}`).join('\n') + '\n' : body;
+}
+
+// Straight quotes become curly ones in the text (never in code).
+const smart = h => h
+  .replace(/(^|[\s(\[{>\u2014\u2013-])&quot;/g, '$1\u201c').replace(/&quot;/g, '\u201d')
+  .replace(/(^|[\s(\[{>\u2014\u2013-])&#39;/g, '$1\u2018').replace(/&#39;/g, '\u2019');
+const typo = s => smart(esc(s).replace(/'/g, '&#39;'));
 
 // Callout types, grouped into four looks.
 const CALLOUT = { note: 'key', info: 'key', abstract: 'key', summary: 'key', tldr: 'key', important: 'key',
@@ -118,8 +161,11 @@ const marked = new Marked(
   markedKatex({ throwOnError: false }),
   markedFootnote(),
 );
+marked.use({ breaks: true, gfm: true });
 marked.use({
   renderer: {
+    text(t) { return smart(t); },
+    checkbox(checked) { return `<input type="checkbox" disabled${checked ? ' checked' : ''}> `; },
     heading(text, level, raw) {
       let id = slugify(raw) || 'section', n = 2;
       while (ids.has(id)) id = `${slugify(raw)}-${n++}`;
@@ -136,12 +182,13 @@ marked.use({
     },
     blockquote(quote) {
       // > [!type] Title   (add - or + after ] to make it fold)
-      const m = quote.match(/^<p>\[!([\w-]+)\]([+-]?)(.*?)(\n|<\/p>\n?)/);
+      // (with Obsidian's line breaks, the title line ends in <br>)
+      const m = quote.match(/^<p>\[!([\w-]+)\]([+-]?)(.*?)(<br>\n?|\n|<\/p>\n?)/);
       if (!m) return `<blockquote>\n${quote}</blockquote>\n`;
       const [all, type, fold, title, end] = m;
       const look = CALLOUT[type.toLowerCase()] || 'plain';
       const name = title.trim() || type[0].toUpperCase() + type.slice(1).toLowerCase();
-      const body = (end === '\n' ? '<p>' : '') + quote.slice(all.length);
+      const body = (end.startsWith('</p>') ? '' : '<p>') + quote.slice(all.length);
       const inner = body.trim() ? `<div class="callout-body">${body}</div>` : '';
       return fold
         ? `<details class="callout ${look}"${fold === '+' ? ' open' : ''}><summary class="callout-title">${name}</summary>${inner}</details>\n`
@@ -153,7 +200,7 @@ marked.use({
 // Renders a note's body; returns the HTML and its section headings.
 function render(src) {
   toc = []; ids = new Set();
-  const html = marked.parse(obsidian(src || ''))
+  const html = marked.parse(obsidian(inlineFootnotes(src || '')))
     // a figure on its own line shouldn't sit inside a paragraph
     .replace(/<p>((?:<figure>[\s\S]*?<\/figure>\s*)+)<\/p>/g, '$1')
     // wide tables scroll sideways on a phone instead of squashing
@@ -172,7 +219,7 @@ const fmtDate = d => { const x = new Date(d); return isNaN(x) ? String(d ?? '') 
 
 // The picture for a post: `cover:` in its properties, or else its first image.
 function picture(n) {
-  if (n.fm.cover) return assetUrl(n.fm.cover);
+  if (n.fm.cover) return assetUrl(target(n.fm.cover));
   const m = obsidian(n.body).match(/!\[[^\]]*\]\((?:<(?:asset:)?([^>#]+)|(?:asset:)?([^)\s#]+))/);
   const f = m && (m[1] || m[2]);
   return f && !/^https?:/.test(f) && IMAGE.test(f) && assets[path.basename(decodeURIComponent(f))] ? assetUrl(f) : '';
@@ -182,6 +229,7 @@ function picture(n) {
 
 const home = bySlug[''];
 const SUBSCRIBE = home.fm.subscribe; // a newsletter sign-up link, once there is one
+const NEWSLETTER = home.fm.newsletter;
 
 // Every write-up is a post in one section, chosen by its folder.
 const SECTIONS = [
@@ -204,24 +252,58 @@ const feed = posts.filter(p => p.section !== 'log');
 const logs = posts.filter(p => p.section === 'log');
 const usedSections = SECTIONS.filter(([id]) => posts.some(p => p.section === id));
 
-const projects = notes.filter(n => n.rel.startsWith('projects/') && n.base !== 'projects')
-  .sort((a, b) => (a.fm.order ?? 99) - (b.fm.order ?? 99));
+// Every note in projects/ is a project page. A note with `lab:` is one of the Agent Labs.
+const projectNotes = notes.filter(n => n.rel.startsWith('projects/') && n.name !== 'index');
+const labs = projectNotes.filter(n => n.fm.lab !== undefined).sort((a, b) => Number(a.fm.lab) - Number(b.fm.lab));
+const projects = projectNotes.filter(n => n.fm.lab === undefined).sort((a, b) => (a.fm.order ?? 99) - (b.fm.order ?? 99));
 // Public repos: a link and one line each, from `repos:` in projects/index.md.
 const repos = bySlug['projects']?.fm.repos || [];
-const projectOf = p => p.fm.project ? bySlug[resolve(String(p.fm.project))] : null;
+const projectOf = p => p.fm.project ? bySlug[resolve(p.fm.project)] : null;
+const postsFor = slug => posts.filter(x => x.fm.project && resolve(x.fm.project) === slug);
 
 // ---------- pieces ----------
 
 const pill = st => `<span class="pill ${/^(now|live|shipped)$/i.test(st) ? 'now' : ''}">${esc(st)}</span>`;
 const contact = () => `<div class="contact">${CONTACT.map(([t, u]) => `<a href="${u}">${t}</a>`).join('')}</div>`;
-const follow = (cls = 'btn') => SUBSCRIBE
-  ? `<a class="${cls}" href="${esc(SUBSCRIBE)}">Subscribe</a>`
+const follow = (cls = 'btn', label = 'Subscribe') => SUBSCRIBE
+  ? `<a class="${cls}" href="${esc(SUBSCRIBE)}">${esc(label)}</a>`
   : `<a class="${cls}" href="${LINKEDIN}">Follow on LinkedIn</a>`;
 const meta = p => `<span>${esc(fmtDate(p.fm.date))}</span><span>${minutes(p.body)} min read</span>`;
 
+const nameOf = p => p.fm.name || p.name;
 const projectRow = p => `<a class="row" href="${url(p.slug)}">
-  <h3>${esc(p.fm.title)}</h3><span class="meta">${pill(p.fm.status || 'Planned')}${p.fm.launch ? `<span>Launch ${esc(p.fm.launch)}</span>` : ''}</span>
-  <p><span class="sub">${esc(p.fm.name)}</span> · ${esc(p.fm.what)}</p></a>`;
+  <h3>${typo(p.fm.title)}</h3><span class="meta">${p.fm.status ? pill(p.fm.status) : ''}${p.fm.launch ? `<span>Launch ${esc(p.fm.launch)}</span>` : ''}</span>
+  <p><span class="sub">${esc(nameOf(p))}</span> · ${typo(p.fm.what)}</p></a>`;
+
+// The result with its interval: `result: 72%`, `low: 64`, `high: 79` (on 0–100, or `scale: [min, max]`).
+const hasCI = fm => fm.low !== undefined && fm.high !== undefined;
+function interval(fm) {
+  const [lo, hi] = [].concat(fm.scale || [0, 100]).map(Number);
+  const x = v => (4 + (Number(v) - lo) / (hi - lo) * 232).toFixed(1);
+  const v = parseFloat(String(fm.result ?? '').replace(/[^\d.-]/g, ''));
+  const on = hasCI(fm) && !isNaN(v);
+  return `<svg class="interval" viewBox="0 0 240 16" preserveAspectRatio="none" aria-hidden="true">
+    <line class="track${on ? '' : ' empty'}" x1="4" y1="8" x2="236" y2="8"/><line class="tick" x1="4" y1="3" x2="4" y2="13"/><line class="tick" x1="236" y1="3" x2="236" y2="13"/>
+    ${on ? `<line class="ci" x1="${x(fm.low)}" y1="8" x2="${x(fm.high)}" y2="8"/><circle class="pt" cx="${x(v)}" cy="8" r="4"/>` : ''}</svg>`;
+}
+const rangeText = fm => hasCI(fm) ? `${esc(fm.low)}–${esc(fm.high)}${fm.unit ? ' ' + esc(fm.unit) : ''}, ${esc(fm.level || '95% interval')}` : '';
+
+// One lab in the list: its number, name, question, field, and the result (or "Not measured yet").
+const labRow = l => {
+  const fm = l.fm, measured = fm.result !== undefined, w = postsFor(l.slug).filter(x => x.section !== 'log');
+  return `<a class="lab" href="${url(l.slug)}">
+  <div class="lab-no">${esc(fm.lab)}</div>
+  <div class="lab-main">
+    <div class="kicker">${esc(fm.skill || '')}${fm.field ? ` · ${esc(fm.field)}` : ''}</div>
+    <h3>${esc(nameOf(l))}</h3>
+    <p class="lab-q">${typo(fm.title)}</p>
+    <div class="lab-result${measured ? '' : ' pending'}">
+      ${measured ? `<span class="lab-value">${esc(fm.result)}</span>` : ''}
+      ${measured && !hasCI(fm) ? '' : interval(fm)}
+      <span class="lab-note">${measured ? (rangeText(fm) || typo(fm.result_label || '')) : 'Not measured yet'}${w.length ? ` · Write-up` : ''}</span>
+    </div>
+  </div></a>`;
+};
 
 // A public repo: its live app when there is one (`app:`), a screenshot (`image:`) and the code.
 const repoRow = r => `<div class="row repo">
@@ -231,14 +313,14 @@ const repoRow = r => `<div class="row repo">
 
 // A post in a list: section, title, subtitle, date, and its picture on the right.
 const postRow = p => `<a class="post-row" href="${url(p.slug)}" data-s="${p.section}">
-  <div><div class="kicker">${esc(p.sectionName)}</div><h3>${esc(p.fm.title)}</h3>
-  ${p.fm.summary ? `<p class="dek">${esc(p.fm.summary)}</p>` : ''}<div class="meta">${meta(p)}</div></div>
+  <div><div class="kicker">${esc(p.sectionName)}</div><h3>${typo(p.fm.title)}</h3>
+  ${p.fm.summary ? `<p class="dek">${typo(p.fm.summary)}</p>` : ''}<div class="meta">${meta(p)}</div></div>
   ${p.pic ? `<img class="thumb" src="${p.pic}" alt="" loading="lazy">` : ''}</a>`;
 
 const featured = p => `<a class="featured" href="${url(p.slug)}">
   ${p.pic ? `<img class="cover" src="${p.pic}" alt="">` : ''}
-  <div class="kicker">${esc(p.sectionName)}</div><h2>${esc(p.fm.title)}</h2>
-  ${p.fm.summary ? `<p class="dek">${esc(p.fm.summary)}</p>` : ''}<div class="meta">${meta(p)}</div></a>`;
+  <div class="kicker">${esc(p.sectionName)}</div><h2>${typo(p.fm.title)}</h2>
+  ${p.fm.summary ? `<p class="dek">${typo(p.fm.summary)}</p>` : ''}<div class="meta">${meta(p)}</div></a>`;
 
 // A project's skills box: the core skills it builds, from `skills:` in its properties.
 const skillsBox = fm => fm.skills?.length ? `<section class="skills" id="skills"><h2>${esc(fm.skills_title || "Skills I'm building")}</h2>
@@ -246,15 +328,21 @@ const skillsBox = fm => fm.skills?.length ? `<section class="skills" id="skills"
   <ul>${fm.skills.map(k => `<li><div class="skill-head"><h3>${esc(k.skill)}</h3>${k.level ? `<span class="pill ${/main/i.test(k.level) ? 'finding-tag' : ''}">${esc(k.level)}</span>` : ''}</div>
   ${k.learn ? `<p>${inline(k.learn)}</p>` : ''}</li>`).join('')}</ul></section>` : '';
 
-const finding = p => !p.fm.number ? '' : p.fm.result
-  ? `<div class="finding"><div class="num">${esc(p.fm.result)}<small>${esc(p.fm.result_label || 'Measured')}</small></div>
-      <div><h3>The number</h3><p>${inline(p.fm.number)}</p></div></div>`
-  : `<div class="finding"><div class="num">[N]<small>Not measured yet</small></div>
-      <div><h3>The number it will publish</h3><p>${inline(p.fm.number)}</p></div></div>`;
+const finding = p => {
+  const fm = p.fm, what = fm.measures || fm.number;
+  if (!what) return '';
+  return fm.result !== undefined
+    ? `<div class="finding"><div class="num">${esc(fm.result)}${hasCI(fm) ? interval(fm) : ''}<small>${rangeText(fm) || typo(fm.result_label || 'Measured')}</small></div>
+      <div><h3>The result</h3><p>${inline(what)}</p></div></div>`
+    : `<div class="finding"><div class="num pending">${interval(fm)}<small>Not measured yet</small></div>
+      <div><h3>What it measures</h3><p>${inline(what)}</p></div></div>`;
+};
 
-const subscribeBox = () => `<div class="subscribe"><p>${SUBSCRIBE ? 'New write-ups by email.' : 'Every new write-up goes on LinkedIn.'}</p>${follow()}</div>`;
+const subscribeBox = () => `<div class="subscribe"><p>${SUBSCRIBE ? `New write-ups by email${NEWSLETTER ? `, in ${esc(NEWSLETTER)}` : ''}.` : 'Every new write-up goes on LinkedIn.'}</p>${follow()}</div>`;
 
 // ---------- pages ----------
+
+const labsIntro = () => bySlug['projects']?.fm.labs_intro;
 
 function homePage() {
   return `<div class="col">
@@ -262,15 +350,20 @@ function homePage() {
       <div class="banner"><img src="/header.jpg" alt=""></div>
       <img class="avatar big" src="/avatar.jpg" alt="${esc(BRAND)}">
       <div class="eyebrow">${esc(BRAND)}${home.fm.eyebrow ? ` · ${esc(home.fm.eyebrow)}` : ''}</div>
-      <h1>${esc(home.fm.headline)}</h1>
-      <p class="lede">${esc(home.fm.lede)}</p>
-      <div class="cta">${follow()}<a class="btn ghost" href="${CONTACT[1][1]}">GitHub</a></div>
+      <h1>${typo(home.fm.headline)}</h1>
+      <p class="lede">${typo(home.fm.lede)}</p>
+      <div class="cta">${follow('btn', NEWSLETTER ? `Subscribe to ${NEWSLETTER}` : 'Subscribe')}<a class="btn ghost" href="${CONTACT[1][1]}">GitHub</a></div>
     </header>
     ${home.body.trim() ? `<div class="prose">${md(home.body)}</div>` : ''}
     ${feed.length ? `<section class="latest">${featured(feed[0])}
-      ${feed.slice(1, 8).map(postRow).join('')}
-      ${posts.length > 8 ? `<a class="more" href="/archive/">See all posts →</a>` : ''}</section>` : ''}
-    ${projects.length || repos.length ? `<section><div class="sec-head"><h2>Projects</h2><a href="/projects/">All projects →</a></div>
+      ${feed.slice(1, 6).map(postRow).join('')}
+      ${posts.length > 6 ? `<a class="more" href="/archive/">See all posts →</a>` : ''}</section>` : ''}
+    ${labs.length ? `<section id="labs"><div class="sec-head"><h2>Agent Labs</h2><a href="/projects/">All projects →</a></div>
+      ${labsIntro() ? `<p class="sec-intro">${typo(labsIntro())}</p>` : ''}
+      <div class="labs">${labs.map(labRow).join('')}</div></section>` : ''}
+    ${!feed.length ? `<section><div class="sec-head"><h2>Writing</h2></div>
+      <div class="empty"><p>The first write-ups arrive with the first lab results.${SUBSCRIBE ? ` Subscribe${NEWSLETTER ? ` to ${esc(NEWSLETTER)}` : ''} to get each one by email.` : ''}</p>${follow('btn ghost')}</div></section>` : ''}
+    ${projects.length || repos.length ? `<section><div class="sec-head"><h2>${labs.length ? 'After the labs' : 'Projects'}</h2></div>
       ${projects.map(projectRow).join('')}${repos.map(repoRow).join('')}</section>` : ''}
     ${logs.length ? `<section><div class="sec-head"><h2>Build log</h2><a href="/archive/#log">All entries →</a></div>
       ${logs.slice(0, 3).map(postRow).join('')}</section>` : ''}
@@ -308,9 +401,12 @@ function sectionPage(note, ids) {
 
 function projectsPage(note) {
   return `<div class="col">
-    <h1>${esc(note.fm.headline || note.fm.title)}</h1>
-    <div class="prose lede">${md(note.body)}</div>
-    ${projects.length ? `<section><div class="sec-head"><h2>Building now</h2></div>
+    <h1>${typo(note.fm.headline || note.fm.title)}</h1>
+    ${note.body.trim() ? `<div class="prose lede">${md(note.body)}</div>` : ''}
+    ${labs.length ? `<section><div class="sec-head"><h2>Agent Labs</h2></div>
+      ${note.fm.labs_intro ? `<p class="sec-intro">${typo(note.fm.labs_intro)}</p>` : ''}
+      <div class="labs">${labs.map(labRow).join('')}</div></section>` : ''}
+    ${projects.length ? `<section><div class="sec-head"><h2>${labs.length ? 'After the labs' : 'Building now'}</h2></div>
       ${projects.map(projectRow).join('')}</section>` : ''}
     ${repos.length ? `<section><div class="sec-head"><h2>Small apps</h2></div>
       ${repos.map(repoRow).join('')}</section>` : ''}
@@ -319,16 +415,19 @@ function projectsPage(note) {
 
 function projectPage(p) {
   const fm = p.fm;
-  const mine = posts.filter(x => x.fm.project && resolve(String(x.fm.project)) === p.slug);
+  const mine = postsFor(p.slug);
   const write = mine.filter(x => x.section !== 'log'), log = mine.filter(x => x.section === 'log');
   return `<div class="col">
     <a class="back" href="/projects/">← Projects</a>
-    <div class="eyebrow" style="margin-top:22px">${esc(fm.name)}</div>
-    <h1>${esc(fm.title)}</h1>
-    <p class="lede">${esc(fm.what)}</p>
+    <div class="eyebrow" style="margin-top:22px">${fm.lab !== undefined ? `Lab ${esc(fm.lab)} · ` : ''}${esc(nameOf(p))}</div>
+    <h1>${typo(fm.title)}</h1>
+    ${fm.what ? `<p class="lede">${typo(fm.what)}</p>` : ''}
     ${finding(p)}
     <ul class="facts">
-      <li><span>Status</span><span>${pill(fm.status || 'Planned')}</span></li>
+      ${fm.skill ? `<li><span>Skill</span><span>${esc(fm.skill)}</span></li>` : ''}
+      ${fm.field ? `<li><span>Field</span><span>${esc(fm.field)}</span></li>` : ''}
+      ${fm.data ? `<li><span>Data</span><span>${esc(fm.data)}</span></li>` : ''}
+      ${fm.status ? `<li><span>Status</span><span>${pill(fm.status)}</span></li>` : ''}
       ${fm.who ? `<li><span>For</span><span>${esc(fm.who)}</span></li>` : ''}
       ${fm.launch ? `<li><span>Launch</span><span>${esc(fm.launch)}</span></li>` : ''}
       ${fm.ships ? `<li><span>Ships</span><span>${esc(fm.ships)}</span></li>` : ''}
@@ -349,9 +448,9 @@ function postPage(p) {
   const same = posts.filter(x => x.section === p.section);
   const i = same.indexOf(p), newer = same[i - 1], older = same[i + 1];
   return `<article class="col post">
-    <div class="kicker">${proj ? `<a href="${url(proj.slug)}">${esc(proj.fm.name)}</a> · ` : ''}<a href="/archive/#${p.section}">${esc(p.sectionName)}</a></div>
-    <h1>${esc(p.fm.title)}</h1>
-    ${p.fm.summary ? `<p class="subtitle">${esc(p.fm.summary)}</p>` : ''}
+    <div class="kicker">${proj ? `<a href="${url(proj.slug)}">${esc(nameOf(proj))}</a> · ` : ''}<a href="/archive/#${p.section}">${esc(p.sectionName)}</a></div>
+    <h1>${typo(p.fm.title)}</h1>
+    ${p.fm.summary ? `<p class="subtitle">${typo(p.fm.summary)}</p>` : ''}
     <div class="byline"><img class="avatar" src="/avatar.jpg" alt="">
       <div><div class="author">${BRAND}</div><div class="meta">${meta(p)}</div></div>
       <button type="button" class="share" data-url="${SITE}${url(p.slug)}">Copy link</button></div>
@@ -401,7 +500,7 @@ ${home.fm.google_site_verification ? `<meta name="google-site-verification" cont
 ${home.fm.goatcounter ? `<script data-goatcounter="https://${esc(home.fm.goatcounter)}.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>` : ''}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Lora:ital,wght@0,400;0,500;1,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Lora:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 ${math ? `<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@${KATEX}/dist/katex.min.css">` : ''}
 <script>try{const t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>${CSS}</style>
@@ -410,7 +509,7 @@ ${math ? `<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@${KATE
 <header class="top"><div class="wrap">
   <a class="brand" href="/"><img class="avatar tiny" src="/avatar.jpg" alt="">${BRAND}</a>
   <nav>${NAV.map(([t, u]) => `<a href="${u}"${active === u ? ' class="active"' : ''}>${t}</a>`).join('')}
-    <button class="theme" id="theme" aria-label="Toggle dark mode">◐</button>${follow('btn small-btn')}</nav>
+    <button class="theme" id="theme" aria-label="Switch between light and dark"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.75a6.25 6.25 0 0 1 0 12.5z" fill="currentColor"/></svg></button>${follow('btn small-btn')}</nav>
 </div></header>
 <main><div class="wrap">${main}</div></main>
 <footer><div class="wrap"><span>© ${new Date().getFullYear()} ${BRAND} · Public data only.</span><span><a href="/feed.xml">RSS</a> · Written in Obsidian.</span></div></footer>
@@ -455,7 +554,7 @@ for (const n of notes) {
   else if (n.slug === 'notes') { main = sectionPage(n, ['labs', 'system-design', 'concepts', 'coding', 'notes']); active = '/archive/'; }
   else if (n.section) { main = postPage(n); active = '/archive/'; }
   else { main = plainPage(n); active = `/${n.slug}/`; }
-  const title = n.slug === '' ? BRAND : n.fm.name || n.fm.title;
+  const title = n.slug === '' ? BRAND : n.rel.startsWith('projects/') && n.name !== 'index' ? nameOf(n) : n.fm.title;
   emit(n.slug, layout({ title, active, main, description: n.fm.summary || n.fm.what || n.fm.lede, image: n.pic, article: !!n.section, path: url(n.slug) }));
 }
 if (posts.length) emit('archive', layout({ title: 'Archive', active: '/archive/', main: archivePage(), path: '/archive/' }));
@@ -490,13 +589,16 @@ ${feed.map(p => `<item><title>${x(p.fm.title)}</title><link>${SITE}${url(p.slug)
 `);
 
 // Old addresses forward to their new ones: the preview site (linked from LinkedIn), Invader
-// Kitchen (renamed Edulis on 2026-11-03), and the Roadmap and Now pages (removed 2026-11-08).
+// Kitchen (renamed Edulis, then taken off the site on 2026-11-25), and the Roadmap and Now pages
+// (removed 2026-11-08).
 const REDIRECTS = {
   'site-preview': '/',
   'roadmap': '/projects/',
   'now': '/',
-  'projects/invader-kitchen': '/projects/edulis/',
-  'log/invader-kitchen/2026-11-01': '/log/edulis/2026-11-01/',
+  'projects/invader-kitchen': '/projects/',
+  'log/invader-kitchen/2026-11-01': '/projects/',
+  'projects/edulis': '/projects/',
+  'log/edulis/2026-11-01': '/projects/',
 };
 for (const [from, to] of Object.entries(REDIRECTS)) {
   fs.mkdirSync(path.join(OUT, from), { recursive: true });

@@ -28,7 +28,8 @@ const plain = src => src.replace(PROTECT, '');
 const fail = msg => { console.error(`STOP: ${msg}`); process.exit(1); };
 
 const mdFiles = walk(SRC, n => n.endsWith('.md'));
-const published = new Set(mdFiles.map(f => path.basename(f, '.md')));
+// Obsidian matches note names ignoring capitals, so this check does too.
+const published = new Set(mdFiles.map(f => path.basename(f, '.md').toLowerCase()));
 const have = new Set(walk(SRC, n => IMAGE.test(n)).map(f => path.basename(f)));
 const wanted = new Set();
 const errors = [];
@@ -48,10 +49,10 @@ for (const file of mdFiles) {
   if (cover) wanted.add(path.basename(cover[1].trim()));
   for (const [, t] of body.matchAll(/(?<!!)\[\[([^\]|#\\]+)/g)) {
     const base = path.basename(t.trim().replace(/\.md$/, ''));
-    if (base !== 'index' && !published.has(base)) errors.push(`[[${t}]] in ${rel} links to a note that isn't published.`);
+    if (base !== 'index' && !published.has(base.toLowerCase())) errors.push(`[[${t}]] in ${rel} links to a note that isn't published.`);
   }
   for (const [, t] of body.matchAll(/!\[\[([^\]|#]+)/g)) {
-    if (!IMAGE.test(t) && !published.has(path.basename(t.trim().replace(/\.md$/, '')))) errors.push(`![[${t}]] in ${rel} embeds a note that isn't published.`);
+    if (!IMAGE.test(t) && !published.has(path.basename(t.trim().replace(/\.md$/, '')).toLowerCase())) errors.push(`![[${t}]] in ${rel} embeds a note that isn't published.`);
   }
 }
 
