@@ -588,9 +588,7 @@ ${feed.map(p => `<item><title>${x(p.fm.title)}</title><link>${SITE}${url(p.slug)
 </channel></rss>
 `);
 
-// Old addresses forward to their new ones: the preview site (linked from LinkedIn), Invader
-// Kitchen (renamed Edulis, then taken off the site on 2026-11-25), and the Roadmap and Now pages
-// (removed 2026-11-08).
+// Old addresses forward to /projects/ so links people saved still work.
 const REDIRECTS = {
   'site-preview': '/',
   'roadmap': '/projects/',
