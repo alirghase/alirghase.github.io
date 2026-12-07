@@ -1,7 +1,8 @@
 // Runs before every publish (see publish.sh) to make content/ self-contained and safe to commit:
 // 1. removes %% comments %% (Obsidian's private comments), outside code;
 // 2. copies every image the notes use (![[plot.png]], ![](plot.png), cover:) from the vault into content/assets/;
-// 3. stops on a [[link]] to a note that isn't published (its name would leak).
+// 3. turns a [[link]] to a note that isn't published into plain text (its name, or the link's own
+//    text), and stops on an embed ![[note]] of a note that isn't published.
 // Usage: node prepare.mjs <vault folder>
 import fs from 'node:fs';
 import path from 'node:path';
@@ -33,6 +34,8 @@ const published = new Set(mdFiles.map(f => path.basename(f, '.md').toLowerCase()
 const have = new Set(walk(SRC, n => IMAGE.test(n)).map(f => path.basename(f)));
 const wanted = new Set();
 const errors = [];
+const unlinked = [];
+const isPublished = t => { const b = path.basename(t.trim().replace(/\.md$/, '')); return b === 'index' || published.has(b.toLowerCase()); };
 
 for (const file of mdFiles) {
   let text = fs.readFileSync(file, 'utf8');
@@ -40,6 +43,15 @@ for (const file of mdFiles) {
   if (stripped !== text) fs.writeFileSync(file, text = stripped);
 
   const rel = path.relative(SRC, file);
+  // Links to unpublished notes become plain text, in the body only (a [[link]] in a property, such as
+  // project:, must point at a published note, and the build says so if it doesn't).
+  const fmEnd = text.match(/^---\n[\s\S]*?\n---\n?/)?.[0].length ?? 0;
+  const unlinkedBody = outside(text.slice(fmEnd), s => s.replace(/(?<!!)\[\[([^\]|#\\]*)(#[^\]|\\]*)?(?:\\?\|([^\]]+))?\]\]/g, (all, t, h, label) => {
+    if (!t.trim() || isPublished(t)) return all;
+    unlinked.push(`${rel}: [[${t.trim()}]]`);
+    return label || path.basename(t.trim().replace(/\.md$/, ''));
+  }));
+  if (unlinkedBody !== text.slice(fmEnd)) fs.writeFileSync(file, text = text.slice(0, fmEnd) + unlinkedBody);
   const body = plain(text);
   for (const [, t] of body.matchAll(/!\[\[([^\]|#]+)/g)) if (IMAGE.test(t)) wanted.add(path.basename(t.trim()));
   for (const [, t] of body.matchAll(/!\[[^\]]*\]\(<?([^)>"]+?)>?(?:\s+"[^"]*")?\)/g)) {
@@ -47,10 +59,6 @@ for (const file of mdFiles) {
   }
   const cover = text.match(/^cover:[ \t]*["']?(?:\[\[)?([^"'\]\n]+)/m);
   if (cover) wanted.add(path.basename(cover[1].trim()));
-  for (const [, t] of body.matchAll(/(?<!!)\[\[([^\]|#\\]+)/g)) {
-    const base = path.basename(t.trim().replace(/\.md$/, ''));
-    if (base !== 'index' && !published.has(base.toLowerCase())) errors.push(`[[${t}]] in ${rel} links to a note that isn't published.`);
-  }
   for (const [, t] of body.matchAll(/!\[\[([^\]|#]+)/g)) {
     if (!IMAGE.test(t) && !published.has(path.basename(t.trim().replace(/\.md$/, '')).toLowerCase())) errors.push(`![[${t}]] in ${rel} embeds a note that isn't published.`);
   }
@@ -72,4 +80,5 @@ if (missing.length) {
 }
 
 if (errors.length) fail('\n  ' + errors.join('\n  '));
+if (unlinked.length) console.log(`Links to unpublished notes, shown as plain text:\n  ${unlinked.join('\n  ')}`);
 console.log(`Checked ${mdFiles.length} notes; ${wanted.size} images used, ${missing.length} copied from the vault.`);
