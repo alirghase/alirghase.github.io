@@ -7,6 +7,11 @@ repos:
     app: https://alirghase.github.io/persian-1000/
     image: persian-1000.png
     what: Spoken Tehrani Persian, one phrase at a time. 1,000 everyday phrases with spaced repetition, a word web that links phrases through the words they share, and 100 new phrases every Sunday, chosen by Claude from what I've mastered.
+  - name: When can I FIRE?
+    url: https://github.com/alirghase/when-can-i-fire
+    app: https://alirghase.github.io/when-can-i-fire/
+    image: when-can-i-fire.png
+    what: A free FIRE calculator. It shows the year work becomes optional where you live, and a departures board of 229 cities where it happens sooner. Add all your accounts (typed in, read from a broker's CSV, or live from Trading 212 with a read-only key), and nothing you type leaves your browser.
   - name: Health
     url: https://github.com/alirghase/Health
     app: https://alirghase.github.io/Health/
