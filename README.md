@@ -3,7 +3,9 @@
 My professional site: the products I've built, write-ups of what I measured, and notes on
 system design and technical problems.
 
-- The pages are written as Obsidian notes. `publish.sh` copies them into `content/`; `prepare.mjs` copies in the
-  images they use and removes private comments; the script scans for anything private, builds the site with
-  `build.mjs` and pushes.
+- The pages are written as Obsidian notes. `publish.sh` copies them into `content/`; `collect.mjs` adds notes from
+  elsewhere in the vault marked `publish: true` with a type the site knows (the type picks the section);
+  `prepare.mjs` copies in the images they use, removes private comments and turns links to unpublished notes
+  into plain text; the script scans for anything private, builds the site with
+  `build.mjs` and pushes. It then runs the reading library's own publish script.
 - GitHub Actions builds and deploys to GitHub Pages on every push to `main`.
