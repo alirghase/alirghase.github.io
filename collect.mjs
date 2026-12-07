@@ -4,7 +4,7 @@
 // type the site knows:
 //   post → writing/   permanent → notes/concepts/   problem → notes/coding/
 //   system-design → notes/system-design/   project → projects/   log → log/<project>/
-// Book notes, essays and idea notes for the reading library (literature, essay, idea) are published
+// Book, film and music notes, essays and idea notes for the library (literature, film, music, essay, idea) are published
 // by the library's own repository and skipped here. Any other type with `publish: true` stops the
 // publish, so nothing goes out by accident. Some folders never publish, whatever a note says.
 // Usage: node collect.mjs <vault folder>
@@ -26,7 +26,7 @@ const SECTION = {
   log: 'log',
 };
 const KIND = { permanent: 'concept', problem: 'coding', 'system-design': 'system-design' };
-const LIBRARY = new Set(['literature', 'essay', 'idea']);
+const LIBRARY = new Set(['literature', 'essay', 'idea', 'film', 'music']);
 // Folders (from the vault's top) that never publish. site/ is already copied whole by publish.sh.
 const NEVER = ['site', 'journal', 'career', 'personal', 'prep/5 Stories and mocks', '_system', 'archive'];
 // What a post keeps from its properties. Everything else (stage, next_redo, minutes, ...) stays private.
