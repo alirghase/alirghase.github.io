@@ -474,7 +474,7 @@ function plainPage(note) {
 
 const CSS = fs.readFileSync('style.css', 'utf8');
 // Archive stays out of the menu until something is published.
-const NAV = [['Archive', '/archive/', posts.length], ['Projects', '/projects/', 1], ['About', '/about/', 1]]
+const NAV = [['Archive', '/archive/', posts.length], ['Projects', '/projects/', 1], ['Library', '/library/', 1], ['About', '/about/', 1]]
   .filter(([, , n]) => n);
 
 function layout({ title, active, main, description, image, article, path: here }) {
