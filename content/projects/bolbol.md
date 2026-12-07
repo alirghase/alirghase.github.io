@@ -3,7 +3,7 @@ name: Bolbol
 title: A Persian tutor that lives on my phone
 what: A privacy-first app for learning spoken Tehrani Persian, built with Claude. Every tool takes in my own Persian, has Claude check it, and turns the result into flashcards and an error log, scheduled with FSRS spaced repetition.
 status: Live
-who: Me, then other heritage learners
+who: Me, then other learners
 stack:
   - TypeScript
   - Preact
@@ -26,7 +26,7 @@ skills:
   - skill: Local-first privacy
     learn: There is no server. Data lives in the browser, the learner brings their own API keys, recordings stay on the device and names are redacted before a transcript leaves it.
 ---
-I'm a heritage Persian speaker: I understand far more than I can say. Bolbol (بلبل, *nightingale*) is the app I'm building to close that gap, aiming for fluent conversation by June 2027. It grew out of [Persian 1000](https://alirghase.github.io/bolbol/), my phrase deck, and now holds a set of tools around eight daily habits: learn, memorise, use, speak, converse, listen, write and read.
+I understand far more Persian than I can say. Bolbol (بلبل, *nightingale*) is the app I'm building to close that gap. It grew out of [Persian 1000](https://alirghase.github.io/bolbol/), my phrase deck, and now holds a set of tools around eight daily habits: learn, memorise, use, speak, converse, listen, write and read.
 
 ![[bolbol-today.jpg]]
 
