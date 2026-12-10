@@ -1,7 +1,7 @@
 ---
 name: Bolbol
 title: A Persian tutor that lives on my phone
-what: A privacy-first app for learning spoken Tehrani Persian, built with Claude. A voice conversation partner, AI corrections, verb drills, listening and reading tools, and phrase review with FSRS spaced repetition, on the phone and as a Mac app.
+what: An app that helps me speak everyday Persian, built with Claude. I talk with an AI friend, get my mistakes corrected, drill verbs, listen, read, and review phrases at the right time. It works on my phone and as a Mac app.
 status: Live
 who: Me, then other learners
 stack:
@@ -18,51 +18,51 @@ app: https://alirghase.github.io/bolbol/
 code: https://github.com/alirghase/bolbol
 order: 1
 skills:
-  - skill: Structured LLM output
+  - skill: Getting reliable answers from an AI
     level: Main
-    learn: Every Claude call returns a typed object checked against a zod schema, so the app never parses prose. A reply that doesn't match is an error the app handles, not a guess.
-  - skill: Model routing and cost control
-    learn: Corrections and generation go to the strongest Claude model, extraction and glossing to the fastest one. A shared Persian system prompt is cached (a Sara turn costs about half a cent), every call's cost is logged on the device, and a monthly budget warns at 70% and pauses non-daily tools at 90%.
-  - skill: Prompt evals
-    learn: Prompt changes are scored against synthetic test cases before they ship. The formal-reading tools score 97% (Register Switcher) and 100% (Graded Reader).
-  - skill: Spec-driven building with a coding agent
-    learn: Each tool starts as a written spec with acceptance criteria, then gets built with Claude Code one pull request at a time.
-  - skill: Local-first privacy
-    learn: There is no server. Data lives on the device, the learner brings their own API keys, recordings stay on the device and names are redacted before a transcript leaves it.
+    learn: Every answer from Claude must fit a fixed shape that the app checks. If it doesn't fit, the app treats it as an error. It never guesses.
+  - skill: Keeping AI costs low
+    learn: Hard jobs, like correcting my Persian, go to the strongest Claude model. Simple jobs go to the fastest, cheapest one. The app saves and reuses the instructions it sends every time, so one turn of chat costs about half a cent. It keeps a monthly budget, warns me at 70% and pauses the extra tools at 90%.
+  - skill: Testing AI answers
+    learn: Before a change to what the app asks Claude goes live, it is scored on a set of practice cases. The two reading tools score 97% and 100%.
+  - skill: Building from a written plan with a coding agent
+    learn: Each tool starts as a short written plan that says how to tell it works. Then I build it with Claude Code, one change at a time.
+  - skill: Keeping data private
+    learn: There is no server. Everything stays on my device, I use my own API key, and recordings never leave my phone. Names are removed before any text is sent to Claude.
 ---
-I understand far more Persian than I can say. Bolbol (بلبل, *nightingale*) is the app I'm building to close that gap. It started as Persian 1000, my phrase deck, which is now Bolbol's Phrases screen, and it has grown into one app built around eight daily habits: learn, memorise, use, speak, converse, listen, write and read.
+I understand much more Persian than I can say. Bolbol (بلبل, *nightingale*) is the app I'm building to fix that. It started as a deck of 1,000 phrases. Now it's one app built around eight daily habits: learn, memorise, use, speak, chat, listen, write and read.
 
 ![[bolbol-today.jpg]]
 
-## What's in it
+## What it does
 
-Thirteen of the eighteen planned tools are live, each added in its own pull request:
+13 of the 18 planned tools are ready. I add each one in its own update.
 
-**Speak and converse**
-- **Sara**, a voice conversation partner who talks like a friend from Tehran. I talk or type; when I'm stuck I say it in English, she gives me the Persian and has me say it back. Each chat ends with a recap, my mistakes and new cards.
-- **Conversation Debrief**: paste a chat with a friend, or retell a call, and Claude finds my mistakes, gives me the Persian for the bits I said in English, and makes cards from them.
-- **Daftar**, a bedtime journal: Claude corrects it, rewrites it in spoken and formal Persian, then I rewrite it from memory.
-- **Fluency Mirror**: timed 4-3-2 monologues that track words per minute and pauses, with three fixes each time.
+**Speaking**
+- **Sara** is an AI friend from Tehran I can talk to out loud or by typing. If I get stuck, I say it in English. She tells me the Persian and I say it back. At the end I get a summary of my mistakes and new flashcards.
+- **Conversation Debrief:** I paste in a chat with a friend, or describe a call. Claude finds my mistakes, tells me the Persian for the parts I said in English, and makes flashcards.
+- **Daftar** is a bedtime diary. Claude corrects it and shows me how to say it in spoken and written Persian. Then I write it again from memory.
+- **Fluency Mirror:** I talk about a topic three times, each time shorter. It measures how fast I speak and how often I pause.
 
-**Memorise**
-- **Phrase review**: 1,000+ everyday phrases, reviewed Anki-style with FSRS spaced repetition, with new, learning and mature counts on my dashboard.
-- **Verb Ladder and Verb Coach**: fast conjugation drills in spoken forms, and a coach that asks one question at a time and explains the rule when I miss.
+**Remembering**
+- **Phrase review:** over 1,000 everyday phrases, like flashcards. The app shows each one again just before I'd forget it.
+- **Verb Ladder and Verb Coach:** quick drills on verb endings, plus a coach that asks one question at a time and explains when I get it wrong.
 
-**Listen**
-- **Graded Listening**: two Tehranis talk at my level; I listen with no text, answer three questions, then drill it.
-- **Clip Miner**: pick 90 seconds of any Persian audio, type what I hear and see what I missed.
+**Listening**
+- **Graded Listening:** two people from Tehran chat at my level. I listen without text, answer three questions, then practise the hard parts.
+- **Clip Miner:** I pick 90 seconds of any Persian audio, type what I hear, and see what I missed.
 
-**Read and write formal Persian**
-- **Register Switcher**: turn spoken Persian into written Persian and back, with every change explained by a rule.
-- **Graded Reader**: short stories where about 95% of the words are ones I already know.
-- **Popup Reader**: tap any word for its meaning, vowels and spoken form.
+**Reading and writing**
+- **Register Switcher:** spoken and written Persian are quite different. This tool turns one into the other and explains each change.
+- **Graded Reader:** short stories where I already know about 95% of the words.
+- **Popup Reader:** tap any word to see what it means and how to say it.
 
-**Milestones** mark 37 checkpoints lined up with my monthly self-tests (600 phrases, 100 words a minute), with an optional evening nudge on my phone if I haven't practised.
+**Milestones** celebrate 37 goals, like 600 phrases learned or speaking 100 words a minute. If I haven't practised by the evening, my phone can remind me.
 
 ![[bolbol-sara.jpg]]
 
 ## How it's built
 
-Persian text has its own rules that a general model gets wrong without help, so the app has its own normaliser for Persian letters and the zero-width joiner, and it tags every sentence as spoken or formal Persian rather than "correcting" one into the other. When it cleans up a transcript of my speech, it may only fix spelling, never my grammar; the mistakes are reported separately. The Persian rules and the verb engine have golden tests.
+AI often gets Persian spelling and grammar slightly wrong. So the app has its own rules for Persian letters and spacing, with tests. It also knows the difference between spoken and written Persian, and never "corrects" one into the other. When it writes down what I said, it only fixes spelling, never my grammar. My mistakes are listed separately.
 
-It's a PWA, so it installs on my phone, works offline apart from the AI calls, and keeps everything on the device. There's also a Mac app: [download Bolbol.dmg](https://github.com/alirghase/bolbol/releases/latest/download/Bolbol.dmg). It's a small Tauri shell around the live site, so every update reaches it without a new download. It isn't notarised yet, so the first launch needs System Settings › Privacy & Security › Open Anyway.
+You can add it to your phone's home screen like an app. It works offline, except for the AI parts. There's also a Mac app: [download Bolbol.dmg](https://github.com/alirghase/bolbol/releases/latest/download/Bolbol.dmg). It updates itself. The first time you open it, go to System Settings › Privacy & Security and click Open Anyway.
