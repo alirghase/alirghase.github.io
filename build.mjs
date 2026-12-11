@@ -518,7 +518,7 @@ ${math ? `<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@${KATE
     <button class="theme" id="theme" aria-label="Switch between light and dark"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.75a6.25 6.25 0 0 1 0 12.5z" fill="currentColor"/></svg></button>${feed.length ? follow('btn small-btn') : ''}</nav>
 </div></header>
 <main><div class="wrap">${main}</div></main>
-<footer><div class="wrap"><span>© ${new Date().getFullYear()} ${BRAND} · Public data only.</span><span>${feed.length ? `<a href="/feed.xml">RSS</a> · ` : ''}Written in Obsidian.</span></div></footer>
+<footer><div class="wrap"><span>© ${new Date().getFullYear()} ${BRAND}</span><span>${feed.length ? `<a href="/feed.xml">RSS</a> · ` : ''}Written in Obsidian.</span></div></footer>
 <script>
 document.getElementById('theme').onclick = () => {
   const r = document.documentElement;
