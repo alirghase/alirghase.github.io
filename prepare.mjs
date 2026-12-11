@@ -48,6 +48,8 @@ for (const file of mdFiles) {
   const fmEnd = text.match(/^---\n[\s\S]*?\n---\n?/)?.[0].length ?? 0;
   const unlinkedBody = outside(text.slice(fmEnd), s => s.replace(/(?<!!)\[\[([^\]|#\\]*)(#[^\]|\\]*)?(?:\\?\|([^\]]+))?\]\]/g, (all, t, h, label) => {
     if (!t.trim() || isPublished(t)) return all;
+    // A link to a file that isn't a note (a PDF, say) would publish its file name: stop instead.
+    if (/\.[a-z0-9]{2,5}$/i.test(t.trim()) && !/\.md$/i.test(t.trim())) if (!label) { errors.push(`[[${t.trim()}]] in ${rel} links to a file, and its name would be published. Remove the link or give it a |label.`); return all; }
     unlinked.push(`${rel}: [[${t.trim()}]]`);
     return label || path.basename(t.trim().replace(/\.md$/, ''));
   }));
@@ -57,6 +59,8 @@ for (const file of mdFiles) {
   for (const [, t] of body.matchAll(/!\[[^\]]*\]\(<?([^)>"]+?)>?(?:\s+"[^"]*")?\)/g)) {
     if (!/^(https?:|data:)/.test(t) && IMAGE.test(t)) wanted.add(path.basename(decodeURIComponent(t.trim())));
   }
+  // Images named in properties, such as a project's `image:` (the thumbnail of a small app).
+  for (const [, t] of text.slice(0, fmEnd).matchAll(/^[ \t-]*image:[ \t]*["']?(?:\[\[)?([^"'\]\n]+)/gm)) if (IMAGE.test(t.trim())) wanted.add(path.basename(t.trim()));
   const cover = text.match(/^cover:[ \t]*["']?(?:\[\[)?([^"'\]\n]+)/m);
   if (cover) wanted.add(path.basename(cover[1].trim()));
   for (const [, t] of body.matchAll(/!\[\[([^\]|#]+)/g)) {

@@ -28,7 +28,10 @@ const SECTION = {
 const KIND = { permanent: 'concept', problem: 'coding', 'system-design': 'system-design' };
 const LIBRARY = new Set(['literature', 'essay', 'idea', 'film', 'music']);
 // Folders (from the vault's top) that never publish. site/ is already copied whole by publish.sh.
-const NEVER = ['site', 'journal', 'career', 'personal', 'prep/5 Stories and mocks', '_system', 'archive'];
+// More private folders can be listed one per line in .never (not committed), so this public file doesn't name them.
+const NEVER = ['site', 'journal', 'personal', '_system', 'archive',
+  ...(fs.existsSync('.never') ? fs.readFileSync('.never', 'utf8').split('\n').map(s => s.trim()).filter(Boolean) : [])]
+  .map(d => d.toLowerCase());
 // What a post keeps from its properties. Everything else (stage, next_redo, minutes, ...) stays private.
 const KEEP = ['title', 'date', 'summary', 'project', 'cover', 'toc', 'kind'];
 // What a project page drops.
@@ -65,7 +68,7 @@ for (const file of walk(VAULT)) {
   if (fm.publish !== true) continue;
   const type = String(fm.type ?? '').trim();
   if (LIBRARY.has(type)) continue; // the library publishes these
-  const blocked = NEVER.find(d => rel === d || rel.startsWith(d + '/'));
+  const low = rel.toLowerCase(), blocked = NEVER.find(d => low === d || low.startsWith(d + '/'));
   if (blocked) {
     if (blocked !== 'site' && blocked !== '_system') skipped.push(`${rel} (${blocked}/ never publishes)`);
     continue;

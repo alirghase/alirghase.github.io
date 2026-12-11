@@ -351,12 +351,11 @@ const labsIntro = () => bySlug['projects']?.fm.labs_intro;
 function homePage() {
   return `<div class="col">
     <header class="masthead">
-      <div class="banner"><img src="/header.jpg" alt=""></div>
       <img class="avatar big" src="/avatar.jpg" alt="${esc(BRAND)}">
       <div class="eyebrow">${esc(BRAND)}${home.fm.eyebrow ? ` · ${esc(home.fm.eyebrow)}` : ''}</div>
       <h1>${typo(home.fm.headline)}</h1>
       <p class="lede">${typo(home.fm.lede)}</p>
-      <div class="cta">${follow('btn', NEWSLETTER ? `Subscribe to ${NEWSLETTER}` : 'Subscribe')}<a class="btn ghost" href="${CONTACT[1][1]}">GitHub</a></div>
+      <div class="cta">${feed.length ? follow('btn', NEWSLETTER ? `Subscribe to ${NEWSLETTER}` : 'Subscribe') : `<a class="btn" href="/projects/">See projects →</a>`}<a class="btn ghost" href="${CONTACT[1][1]}">GitHub</a></div>
     </header>
     ${home.body.trim() ? `<div class="prose">${md(home.body)}</div>` : ''}
     ${bench.length ? `<section id="workbench"><div class="sec-head"><h2>From the workbench</h2><a href="/workbench/">All entries →</a></div>
@@ -367,8 +366,6 @@ function homePage() {
     ${labs.length ? `<section id="labs"><div class="sec-head"><h2>Agent Labs</h2><a href="/projects/">All projects →</a></div>
       ${labsIntro() ? `<p class="sec-intro">${typo(labsIntro())}</p>` : ''}
       <div class="labs">${labs.map(labRow).join('')}</div></section>` : ''}
-    ${!feed.length ? `<section><div class="sec-head"><h2>Writing</h2></div>
-      <div class="empty"><p>The first write-ups arrive with the first lab results.${SUBSCRIBE ? ` Subscribe${NEWSLETTER ? ` to ${esc(NEWSLETTER)}` : ''} to get each one by email.` : ''}</p>${follow('btn ghost')}</div></section>` : ''}
     ${projects.length || repos.length ? `<section><div class="sec-head"><h2>${labs.length ? 'After the labs' : 'Projects'}</h2></div>
       ${projects.map(projectRow).join('')}${repos.map(repoRow).join('')}</section>` : ''}
     ${logs.length ? `<section><div class="sec-head"><h2>Build log</h2><a href="/archive/#log">All entries →</a></div>
@@ -401,7 +398,7 @@ function sectionPage(note, ids) {
     <h1>${esc(note.fm.headline || note.fm.title)}</h1>
     ${note.body.trim() ? `<div class="prose lede">${md(note.body)}</div>` : ''}
     <div class="list">${list.map(postRow).join('')}</div>
-    <p class="small more"><a href="/archive/">All posts →</a></p>
+    ${posts.length ? `<p class="small more"><a href="/archive/">All posts →</a></p>` : ''}
   </div>`;
 }
 
@@ -439,11 +436,14 @@ function projectPage(p) {
       ${fm.ships ? `<li><span>Ships</span><span>${esc(fm.ships)}</span></li>` : ''}
       ${fm.stack ? `<li><span>Built with</span><span class="stack">${[].concat(fm.stack).map(t => `<span>${esc(t)}</span>`).join('')}</span></li>` : ''}
     </ul>
-    ${skillsBox(fm)}
     ${fm.app || fm.code ? `<div class="links">${fm.app ? `<a href="${fm.app}">Try it ↗</a>` : ''}${fm.code ? `<a href="${fm.code}">Code ↗</a>` : ''}</div>` : ''}
+    ${skillsBox(fm)}
     <div class="prose">${md(p.body)}</div>
     ${write.length ? `<section><div class="sec-head"><h2>Write-ups</h2></div>${write.map(postRow).join('')}</section>` : ''}
     ${log.length ? `<section><div class="sec-head"><h2>Build log</h2></div>${log.map(postRow).join('')}</section>` : ''}
+    ${projects.length > 1 || repos.length ? `<section><div class="sec-head"><h2>More projects</h2><a href="/projects/">All projects →</a></div>
+      ${projects.filter(x => x !== p).map(projectRow).join('')}${repos.map(repoRow).join('')}</section>` : ''}
+    <p class="small more"><a href="/about/">About me →</a></p>
   </div>`;
 }
 
@@ -500,7 +500,7 @@ function layout({ title, active, main, description, image, article, path: here }
 <meta property="og:type" content="${article ? 'article' : 'website'}">
 <meta property="og:image" content="${SITE}${image || '/avatar.jpg'}"><meta name="twitter:card" content="${image ? 'summary_large_image' : 'summary'}">
 <link rel="icon" href="/avatar.jpg">
-<link rel="alternate" type="application/rss+xml" title="${BRAND}" href="/feed.xml">
+${feed.length ? `<link rel="alternate" type="application/rss+xml" title="${BRAND}" href="/feed.xml">` : ''}
 ${here !== undefined ? `<link rel="canonical" href="${SITE}${here}"><meta property="og:url" content="${SITE}${here}">` : ''}
 ${home.fm.google_site_verification ? `<meta name="google-site-verification" content="${esc(home.fm.google_site_verification)}">` : ''}
 ${home.fm.goatcounter ? `<script data-goatcounter="https://${esc(home.fm.goatcounter)}.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>` : ''}
@@ -515,10 +515,10 @@ ${math ? `<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@${KATE
 <header class="top"><div class="wrap">
   <a class="brand" href="/"><img class="avatar tiny" src="/avatar.jpg" alt="">${BRAND}</a>
   <nav>${NAV.map(([t, u]) => `<a href="${u}"${active === u ? ' class="active"' : ''}>${t}</a>`).join('')}
-    <button class="theme" id="theme" aria-label="Switch between light and dark"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.75a6.25 6.25 0 0 1 0 12.5z" fill="currentColor"/></svg></button>${follow('btn small-btn')}</nav>
+    <button class="theme" id="theme" aria-label="Switch between light and dark"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.75a6.25 6.25 0 0 1 0 12.5z" fill="currentColor"/></svg></button>${feed.length ? follow('btn small-btn') : ''}</nav>
 </div></header>
 <main><div class="wrap">${main}</div></main>
-<footer><div class="wrap"><span>© ${new Date().getFullYear()} ${BRAND} · Public data only.</span><span><a href="/feed.xml">RSS</a> · Written in Obsidian.</span></div></footer>
+<footer><div class="wrap"><span>© ${new Date().getFullYear()} ${BRAND} · Public data only.</span><span>${feed.length ? `<a href="/feed.xml">RSS</a> · ` : ''}Written in Obsidian.</span></div></footer>
 <script>
 document.getElementById('theme').onclick = () => {
   const r = document.documentElement;
@@ -551,7 +551,9 @@ function emit(slug, html) {
   fs.writeFileSync(path.join(dir, 'index.html'), html);
 }
 
+const emptySection = n => ({ writing: ['writing'], notes: ['labs', 'system-design', 'concepts', 'coding', 'notes'] })[n.slug]?.every(id => !posts.some(p => p.section === id));
 for (const n of notes) {
+  if (emptySection(n)) continue;
   let main, active = '';
   if (n.slug === '') main = homePage();
   else if (n.slug === 'projects') { main = projectsPage(n); active = '/projects/'; }
@@ -580,7 +582,7 @@ if (Object.keys(assets).length) fs.mkdirSync(path.join(OUT, 'assets'), { recursi
 for (const [name, file] of Object.entries(assets)) fs.copyFileSync(file, path.join(OUT, 'assets', name));
 
 // Sitemap and robots.txt, so search engines find every page
-const pages = [...notes.map(n => [url(n.slug), n.fm.date]), ...(posts.length ? [['/archive/']] : []), ...(bench.length && !bySlug['workbench'] ? [['/workbench/']] : [])];
+const pages = [...notes.filter(n => !emptySection(n)).map(n => [url(n.slug), n.fm.date]), ...(posts.length ? [['/archive/']] : []), ...(bench.length && !bySlug['workbench'] ? [['/workbench/']] : [])];
 fs.writeFileSync(path.join(OUT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${pages.map(([u, d]) => `<url><loc>${SITE}${u}</loc>${/^\d{4}-\d{2}-\d{2}/.test(String(d ?? '')) ? `<lastmod>${String(d).slice(0, 10)}</lastmod>` : ''}</url>`).join('\n')}
@@ -602,7 +604,7 @@ const REDIRECTS = {
   'site-preview': '/',
   'roadmap': '/projects/',
   'now': '/',
-  'daily': '/workbench/',
+  'daily': '/',
   'projects/invader-kitchen': '/projects/',
   'log/invader-kitchen/2026-11-01': '/projects/',
   'projects/edulis': '/projects/',

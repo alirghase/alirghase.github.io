@@ -50,7 +50,9 @@ IMAGES=()
 if [ -z "$PUBLIC_ONLY" ]; then
   [ -s .source ] || { echo "STOP: .source is missing." >&2; exit 1; }
   SRC="$(head -n1 .source)"
-  rsync -a --delete --exclude "README (not published).md" --exclude ".DS_Store" "$SRC" content/
+  # Notes only: an image goes out only when a published note uses it (prepare.mjs copies those in).
+  rsync -a --delete --delete-excluded --prune-empty-dirs --filter 'P .*' --exclude "README (not published).md" \
+    --include '*/' --include '*.md' --exclude '*' "$SRC" content/
   # Drafts (and the templates) never leave this Mac: not built, and not committed to the public repo either.
   while IFS= read -r f; do rm -f "$f"; done < <(grep -rl --include="*.md" "^draft: true" content/ || true)
 
@@ -75,6 +77,15 @@ node prepare.mjs "${IMAGES[@]}"
 if grep -rIniE "$BLOCKED" content/; then
   echo "STOP: private text found above. Fix it in the vault, in the note named above." >&2; exit 1
 fi
+# 3b. Personal details by shape, whatever the words: emails, UK postcodes and phone numbers, Mac and iCloud
+#     paths, obsidian:// links. Code blocks are scanned too, on purpose.
+PERSONAL='[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]{2,}|\b[A-Z]{1,2}[0-9][A-Z0-9]? ?[0-9][ABD-HJLNP-UW-Z]{2}\b|(\+44 ?|\b0)7[0-9]{3} ?[0-9]{3} ?[0-9]{3}\b|/Users/|Mobile Documents|obsidian://'
+if grep -rIE "$PERSONAL" content/; then
+  echo "STOP: an email, postcode, phone number or private path is above. Fix it in the vault, in the note named above." >&2; exit 1
+fi
+# Images can't be scanned: list every one going out, so they can be checked by eye.
+echo "Images on the site:"
+find content -type f \( -iname '*.png' -o -iname '*.jp*g' -o -iname '*.gif' -o -iname '*.svg' -o -iname '*.webp' -o -iname '*.avif' \) | sed 's#^content/#  #' | sort
 
 node build.mjs
 
