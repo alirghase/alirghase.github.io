@@ -16,6 +16,10 @@ stack:
   - zod
 app: https://alirghase.github.io/bolbol/
 code: https://github.com/alirghase/bolbol
+measures: How often the Register Switcher turns spoken Persian into written Persian, or back, correctly. Scored on 39 test cases.
+result: 97%
+low: 87
+high: 99.5
 order: 1
 skills:
   - skill: Getting reliable answers from an AI
@@ -32,7 +36,7 @@ skills:
 ---
 I understand much more Persian than I can say. Bolbol (بلبل, *nightingale*) is the app I'm building to fix that. It started as a deck of 1,000 phrases. Now it's one app built around eight daily habits: learn, memorise, use, speak, chat, listen, write and read.
 
-![[bolbol-today.jpg]]
+![[bolbol-sara.jpg]]
 
 ## What it does
 
@@ -59,7 +63,7 @@ I understand much more Persian than I can say. Bolbol (بلبل, *nightingale*) 
 
 **Milestones** celebrate 37 goals, like 600 phrases learned or speaking 100 words a minute. If I haven't practised by the evening, my phone can remind me.
 
-![[bolbol-sara.jpg]]
+![[bolbol-today.jpg]]
 
 ## How it's built
 
