@@ -69,6 +69,9 @@ else
   echo "Public folder: skipped (put the Career Vault's Writing/Public folder in .public)."
 fi
 
+# Site images kept outside the vault (e.g. demo screenshots with no personal data in them).
+[ -d images ] && IMAGES+=("$PWD/images")
+
 # 2. Remove %% comments %%, copy the images the notes use from the vault, and turn links to
 #    unpublished notes into plain text.
 node prepare.mjs "${IMAGES[@]}"
