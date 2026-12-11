@@ -3,12 +3,12 @@
 // 2. copies every image the notes use (![[plot.png]], ![](plot.png), cover:) from the vault into content/assets/;
 // 3. turns a [[link]] to a note that isn't published into plain text (its name, or the link's own
 //    text), and stops on an embed ![[note]] of a note that isn't published.
-// Usage: node prepare.mjs <vault folder>
+// Usage: node prepare.mjs <vault folder> [more folders...]   (images are looked for in every folder given)
 import fs from 'node:fs';
 import path from 'node:path';
 
 const SRC = 'content';
-const VAULT = process.argv[2];
+const VAULTS = process.argv.slice(2).filter(Boolean);
 const IMAGE = /\.(png|jpe?g|gif|svg|webp|avif)$/i;
 // Code, inline code and maths are left alone: `df[["a"]]` is not a link.
 const PROTECT = /^(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1[ \t]*$|(`+)[^\n]*?\2|\$\$[\s\S]+?\$\$|\$[^$\n]+?\$/gm;
@@ -67,9 +67,9 @@ for (const file of mdFiles) {
 // Find the missing images in the vault, by file name, the way Obsidian does.
 const missing = [...wanted].filter(n => !have.has(n));
 if (missing.length) {
-  if (!VAULT || !fs.existsSync(VAULT)) fail('the vault folder was not given.');
+  if (!VAULTS.length || !VAULTS.every(v => fs.existsSync(v))) fail('the vault folder was not given.');
   const index = {};
-  for (const f of walk(VAULT, n => IMAGE.test(n))) (index[path.basename(f)] ||= []).push(f);
+  for (const v of VAULTS) for (const f of walk(v, n => IMAGE.test(n))) (index[path.basename(f)] ||= []).push(f);
   fs.mkdirSync(path.join(SRC, 'assets'), { recursive: true });
   for (const name of missing) {
     const hits = index[name] || [];
