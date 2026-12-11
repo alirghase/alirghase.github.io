@@ -42,7 +42,7 @@ if [ -z "$DRY" ]; then
 fi
 
 mkdir -p content
-# Without the public folder, a full publish would take the daily log off the site: stop instead.
+# Without the public folder, a full publish would take the workbench off the site: stop instead.
 if [ -z "$PUB" ] && grep -q '\.md"' content/.public.json 2>/dev/null; then
   echo "STOP: the site has notes from the Career Vault's public folder, but .public (that folder's path) is missing." >&2; exit 1
 fi

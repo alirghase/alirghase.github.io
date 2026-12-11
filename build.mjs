@@ -234,7 +234,7 @@ const NEWSLETTER = home.fm.newsletter;
 // Every write-up is a post in one section, chosen by its folder.
 const SECTIONS = [
   ['writing', 'Write-ups', 'writing/'],
-  ['daily', 'Daily log', 'daily/'],
+  ['workbench', 'Workbench', 'workbench/'],
   ['labs', 'Labs', 'notes/labs/'],
   ['system-design', 'System design', 'notes/system-design/'],
   ['concepts', 'Concepts', 'notes/concepts/'],
@@ -249,11 +249,11 @@ const posts = notes
   .map(({ n, s }) => Object.assign(n, { section: s[0], sectionName: s[1], pic: picture(n) }))
   .sort((a, b) => String(b.fm.date).localeCompare(String(a.fm.date)));
 // The home page and the feed leave out the build log (listed on each project's page and in the archive)
-// and the daily log (its own block on the home page, and /daily/).
-const feed = posts.filter(p => p.section !== 'log' && p.section !== 'daily');
+// and the workbench (its own block on the home page, and /workbench/).
+const feed = posts.filter(p => p.section !== 'log' && p.section !== 'workbench');
 const logs = posts.filter(p => p.section === 'log');
-const dailies = posts.filter(p => p.section === 'daily');
-const DAILY_INTRO = 'What I worked on and learned, written most days. Small or big, as it happened.';
+const bench = posts.filter(p => p.section === 'workbench');
+const BENCH_INTRO = 'What I am building and tinkering with, written most days. Small or big, as it happened.';
 const usedSections = SECTIONS.filter(([id]) => posts.some(p => p.section === id));
 
 // Every note in projects/ is a project page. A note with `lab:` is one of the Agent Labs.
@@ -359,8 +359,8 @@ function homePage() {
       <div class="cta">${follow('btn', NEWSLETTER ? `Subscribe to ${NEWSLETTER}` : 'Subscribe')}<a class="btn ghost" href="${CONTACT[1][1]}">GitHub</a></div>
     </header>
     ${home.body.trim() ? `<div class="prose">${md(home.body)}</div>` : ''}
-    ${dailies.length ? `<section id="daily"><div class="sec-head"><h2>Daily log</h2><a href="/daily/">All entries →</a></div>
-      ${dailies.slice(0, 3).map(postRow).join('')}</section>` : ''}
+    ${bench.length ? `<section id="workbench"><div class="sec-head"><h2>From the workbench</h2><a href="/workbench/">All entries →</a></div>
+      ${bench.slice(0, 3).map(postRow).join('')}</section>` : ''}
     ${feed.length ? `<section class="latest">${featured(feed[0])}
       ${feed.slice(1, 6).map(postRow).join('')}
       ${posts.length > 6 ? `<a class="more" href="/archive/">See all posts →</a>` : ''}</section>` : ''}
@@ -480,7 +480,7 @@ function plainPage(note) {
 
 const CSS = fs.readFileSync('style.css', 'utf8');
 // Archive stays out of the menu until something is published.
-const NAV = [['Daily', '/daily/', dailies.length], ['Archive', '/archive/', posts.length], ['Projects', '/projects/', 1], ['Library', '/library/', 1], ['About', '/about/', 1]]
+const NAV = [['Workbench', '/workbench/', bench.length], ['Archive', '/archive/', posts.length], ['Projects', '/projects/', 1], ['Library', '/library/', 1], ['About', '/about/', 1]]
   .filter(([, , n]) => n);
 
 function layout({ title, active, main, description, image, article, path: here }) {
@@ -557,15 +557,15 @@ for (const n of notes) {
   else if (n.slug === 'projects') { main = projectsPage(n); active = '/projects/'; }
   else if (n.rel.startsWith('projects/')) { main = projectPage(n); active = '/projects/'; }
   else if (n.slug === 'writing') { main = sectionPage(n, ['writing']); active = '/archive/'; }
-  else if (n.slug === 'daily') { main = sectionPage(n, ['daily']); active = '/daily/'; }
+  else if (n.slug === 'workbench') { main = sectionPage(n, ['workbench']); active = '/workbench/'; }
   else if (n.slug === 'notes') { main = sectionPage(n, ['labs', 'system-design', 'concepts', 'coding', 'notes']); active = '/archive/'; }
-  else if (n.section) { main = postPage(n); active = n.section === 'daily' ? '/daily/' : '/archive/'; }
+  else if (n.section) { main = postPage(n); active = n.section === 'workbench' ? '/workbench/' : '/archive/'; }
   else { main = plainPage(n); active = `/${n.slug}/`; }
   const title = n.slug === '' ? BRAND : n.rel.startsWith('projects/') && n.name !== 'index' ? nameOf(n) : n.fm.title;
   emit(n.slug, layout({ title, active, main, description: n.fm.summary || n.fm.what || n.fm.lede, image: n.pic, article: !!n.section, path: url(n.slug) }));
 }
-if (dailies.length && !bySlug['daily']) emit('daily', layout({ title: 'Daily log', active: '/daily/', path: '/daily/', description: DAILY_INTRO,
-  main: sectionPage({ fm: { headline: 'Daily log' }, body: DAILY_INTRO }, ['daily']) }));
+if (bench.length && !bySlug['workbench']) emit('workbench', layout({ title: 'Workbench', active: '/workbench/', path: '/workbench/', description: BENCH_INTRO,
+  main: sectionPage({ fm: { headline: 'Workbench' }, body: BENCH_INTRO }, ['workbench']) }));
 if (posts.length) emit('archive', layout({ title: 'Archive', active: '/archive/', main: archivePage(), path: '/archive/' }));
 fs.writeFileSync(path.join(OUT, '404.html'),
   layout({ title: 'Not found', main: `<div class="col"><h1>Nothing here.</h1><p class="lede"><a href="/">Back to the start →</a></p></div>` }));
@@ -580,7 +580,7 @@ if (Object.keys(assets).length) fs.mkdirSync(path.join(OUT, 'assets'), { recursi
 for (const [name, file] of Object.entries(assets)) fs.copyFileSync(file, path.join(OUT, 'assets', name));
 
 // Sitemap and robots.txt, so search engines find every page
-const pages = [...notes.map(n => [url(n.slug), n.fm.date]), ...(posts.length ? [['/archive/']] : []), ...(dailies.length && !bySlug['daily'] ? [['/daily/']] : [])];
+const pages = [...notes.map(n => [url(n.slug), n.fm.date]), ...(posts.length ? [['/archive/']] : []), ...(bench.length && !bySlug['workbench'] ? [['/workbench/']] : [])];
 fs.writeFileSync(path.join(OUT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${pages.map(([u, d]) => `<url><loc>${SITE}${u}</loc>${/^\d{4}-\d{2}-\d{2}/.test(String(d ?? '')) ? `<lastmod>${String(d).slice(0, 10)}</lastmod>` : ''}</url>`).join('\n')}
@@ -602,6 +602,7 @@ const REDIRECTS = {
   'site-preview': '/',
   'roadmap': '/projects/',
   'now': '/',
+  'daily': '/workbench/',
   'projects/invader-kitchen': '/projects/',
   'log/invader-kitchen/2026-11-01': '/projects/',
   'projects/edulis': '/projects/',
