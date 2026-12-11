@@ -1,7 +1,8 @@
 // Runs before every publish (see publish.sh). Copies the notes from the Career Vault's public folder
 // (Writing/Public/) into content/. Only that one folder is read, and only notes whose properties say
 // `status: ready` or `status: published` go out. Anything else (draft, review, no status) stays private.
-//   Writing/Public/Daily log/  →  content/daily/     (short daily entries, micro or major)
+//   Writing/Public/Workbench/  →  content/workbench/ (short entries on what I'm building, micro or major;
+//                                                   Daily log/, the folder's first name, still works)
 //   Writing/Public/Posts/      →  content/writing/   (full write-ups)
 // A note named "2026-12-11 Retries in llm.py" gets the title "Retries in llm.py" and the date 2026-12-11,
 // unless its properties set title: or date:. Only title, date, summary, cover and toc are kept; every other
@@ -21,7 +22,7 @@ const READY = '.public-ready.json';
 const fail = msg => { console.error(`STOP: ${msg}`); process.exit(1); };
 if (!PUBLIC || !fs.existsSync(PUBLIC)) fail(`the public folder "${PUBLIC ?? ''}" was not found.`);
 
-const SECTION = { 'Daily log': 'daily', Posts: 'writing' };
+const SECTION = { Workbench: 'workbench', 'Daily log': 'workbench', Posts: 'writing' };
 const GO = new Set(['ready', 'published']);
 const KEEP = ['title', 'date', 'summary', 'cover', 'toc'];
 const ymd = d => d.toISOString().slice(0, 10);
@@ -60,7 +61,7 @@ for (const file of walk(PUBLIC)) {
 
   const top = rel.split(path.sep)[0];
   const dir = SECTION[top];
-  if (!dir || top === rel) { errors.push(`${rel} is marked ${status} but isn't in ${Object.keys(SECTION).join('/ or ')}/. Move it into one of them.`); continue; }
+  if (!dir || top === rel) { errors.push(`${rel} is marked ${status} but isn't in Workbench/ or Posts/. Move it into one of them.`); continue; }
 
   // "2026-12-11 Retries in llm.py": the date and the title come from the name.
   const file_name = path.basename(file, '.md');

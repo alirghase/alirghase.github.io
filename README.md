@@ -8,9 +8,9 @@ system design and technical problems.
   `prepare.mjs` copies in the images they use, removes private comments and turns links to unpublished notes
   into plain text; the script scans for anything private, builds the site with
   `build.mjs` and pushes. It then runs the reading library's own publish script.
-- Daily log and posts from the Career Vault: `collect-public.mjs` reads only the vault's `Writing/Public/` folder
+- Workbench entries and posts from the Career Vault: `collect-public.mjs` reads only the vault's `Writing/Public/` folder
   (named in `.public`, not committed) and publishes only notes with `status: ready` or `status: published`.
-  `Daily log/` goes to `/daily/` (latest three on the home page), `Posts/` to `/writing/`. After the push,
+  `Workbench/` goes to `/workbench/` (latest three on the home page, "From the workbench"), `Posts/` to `/writing/`. After the push,
   `mark-published.mjs` sets the vault notes to `status: published`. `./publish.sh --public-only` publishes just
   this folder on top of what's in `content/`, for when the Personal Vault isn't to hand.
 - GitHub Actions builds and deploys to GitHub Pages on every push to `main`.
