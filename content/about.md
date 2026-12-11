@@ -5,16 +5,15 @@ headline: About
 I'm Ali, a machine learning engineer on a graduate scheme in banking. I started in data engineering and now build AI agents on Google Cloud.
 
 ## What I work on
-Agents that do real work on real data, and the tests that show how well they do it. Outside work I build [[projects/index|my own projects]] on public data, each ending in a measured result.
+Agents that do real work on real data, and the tests that show how well they do it. Outside work I build [[projects/index|my own apps]], the ones I use every day.
 
 ## How I work
-- **Every claim gets a number, and every number gets its range.** A result without an interval is an anecdote.
-- **More than one model.** Each experiment runs on at least three models from two providers, one of them open-weight, so the result says something about the method, not about one model.
-- **Public data, linked to the source.** Every answer an agent gives points back to the record it came from.
-- **I write the core of each agent myself,** and I can explain any line of it.
+- **Built with Claude Code.** I write a short plan for each feature that says how to tell it works. Claude Code writes most of the code, one change at a time.
+- **AI answers get tested.** Before a change to what an app asks Claude goes live, it's scored on a set of test cases. Results are shown with their range.
+- **My own data stays private.** Nothing on this site comes from my own logs.
 
 ## Writing
-Every project ends in a write-up, published here and in my newsletter, [Ground Truth](https://alirghase.substack.com).
+Write-ups go here and in my newsletter, [Ground Truth](https://alirghase.substack.com).
 
 ## Certifications
 - Google Cloud Professional Machine Learning Engineer (2026)

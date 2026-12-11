@@ -13,4 +13,4 @@ repos:
     image: health-demo.png
     what: Food, weight and training in one phone app. Log protein and calories by meal, with Aldi label figures and one-tap repeats; follow a weight trend toward a goal; train at home or in the gym with routines that say when a move has got too easy; and see protein, calories, steps, sleep and supplements together in the Lab. Steps, sleep and weight come in from iPhone Health.
 ---
-What I'm building in my own time, including small apps I use every day. Everything runs on free public data, and every result is published with its range.
+Apps I build in my own time and use every day, mostly written by Claude Code from my plans.

@@ -28,7 +28,7 @@ skills:
   - skill: Keeping AI costs low
     learn: Hard jobs, like correcting my Persian, go to the strongest Claude model. Simple jobs go to the fastest, cheapest one. The app saves and reuses the instructions it sends every time, so one turn of chat costs about half a cent. It keeps a monthly budget, warns me at 70% and pauses the extra tools at 90%.
   - skill: Testing AI answers
-    learn: Before a change to what the app asks Claude goes live, it is scored on a set of practice cases. The two reading tools score 97% and 100%.
+    learn: Before a change to what the app asks Claude goes live, it is scored on a set of practice cases. The Register Switcher passes 38 of 39 cases and the Graded Reader 10 of 10.
   - skill: Building from a written plan with a coding agent
     learn: Each tool starts as a short written plan that says how to tell it works. Then I build it with Claude Code, one change at a time.
   - skill: Keeping data private
