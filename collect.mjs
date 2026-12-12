@@ -8,16 +8,21 @@
 // by the library's own repository and skipped here. Any other type with `publish: true` stops the
 // publish, so nothing goes out by accident. Some folders never publish, whatever a note says.
 // Usage: node collect.mjs <vault folder>
+//        node collect.mjs --garden <folder>   one folder of linked notes from another vault: only concept notes
+//                                             (permanent → notes/concepts/) and maps of them (hub → notes/)
 import fs from 'node:fs';
 import path from 'node:path';
 import YAML from 'yaml';
 
-const VAULT = process.argv[2];
+const GARDEN = process.argv[2] === '--garden';
+const VAULT = process.argv[GARDEN ? 3 : 2];
 const OUT = 'content';
 const fail = msg => { console.error(`STOP: ${msg}`); process.exit(1); };
 if (!VAULT || !fs.existsSync(VAULT)) fail('the vault folder was not given.');
+// The garden is one folder, never a whole vault: a vault has private folders next to the notes.
+if (GARDEN && fs.existsSync(path.join(VAULT, '.obsidian'))) fail('.garden points at a whole vault. Point it at the one folder of notes.');
 
-const SECTION = {
+const SECTION = GARDEN ? { permanent: 'notes/concepts', hub: 'notes' } : {
   post: 'writing',
   permanent: 'notes/concepts',
   problem: 'notes/coding',
@@ -25,7 +30,7 @@ const SECTION = {
   project: 'projects',
   log: 'log',
 };
-const KIND = { permanent: 'concept', problem: 'coding', 'system-design': 'system-design' };
+const KIND = { permanent: 'concept', hub: 'map', problem: 'coding', 'system-design': 'system-design' };
 const LIBRARY = new Set(['literature', 'essay', 'idea', 'film', 'music']);
 // Folders (from the vault's top) that never publish. site/ is already copied whole by publish.sh.
 // More private folders can be listed one per line in .never (not committed), so this public file doesn't name them.
@@ -67,7 +72,7 @@ for (const file of walk(VAULT)) {
   catch (e) { errors.push(`the properties of ${rel} don't parse (${e.message.split('\n')[0]}).`); continue; }
   if (fm.publish !== true) continue;
   const type = String(fm.type ?? '').trim();
-  if (LIBRARY.has(type)) continue; // the library publishes these
+  if (LIBRARY.has(type) && !GARDEN) continue; // the library publishes these
   const low = rel.toLowerCase(), blocked = NEVER.find(d => low === d || low.startsWith(d + '/'));
   if (blocked) {
     if (blocked !== 'site' && blocked !== '_system') skipped.push(`${rel} (${blocked}/ never publishes)`);
@@ -109,6 +114,7 @@ for (const file of walk(VAULT)) {
   if (out.date instanceof Date) out.date = ymd(out.date);
   out.title ??= name;
 
+  if (name.toLowerCase() === 'index') { errors.push(`${rel} can't be called "index". Rename it.`); continue; }
   const dest = path.join(OUT, dir, name + '.md');
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   fs.writeFileSync(dest, `---\n${YAML.stringify(out).trimEnd()}\n---\n${body.replace(/^\n+/, '')}`);
@@ -117,7 +123,7 @@ for (const file of walk(VAULT)) {
 }
 
 if (errors.length) fail('\n  ' + errors.join('\n  '));
-console.log(`Collected ${collected.length} note${collected.length === 1 ? '' : 's'} from the rest of the vault.`);
+console.log(`Collected ${collected.length} note${collected.length === 1 ? '' : 's'} from ${GARDEN ? 'the garden' : 'the rest of the vault'}.`);
 for (const c of collected) console.log(`  ${c}`);
 if (skipped.length) {
   console.log(`Not published (publish: true, but):`);

@@ -250,11 +250,26 @@ const posts = notes
   .sort((a, b) => String(b.fm.date).localeCompare(String(a.fm.date)));
 // The home page and the feed leave out the build log (listed on each project's page and in the archive)
 // and the workbench (its own block on the home page, and /workbench/).
-const feed = posts.filter(p => p.section !== 'log' && p.section !== 'workbench');
+// Garden notes (concepts and maps) aren't newsletter posts: they have their own page, /notes/, and their own menu item.
+const GARDEN = ['concepts', 'notes'];
+const garden = posts.filter(p => GARDEN.includes(p.section))
+  .sort((a, b) => (b.fm.kind === 'map') - (a.fm.kind === 'map') || a.fm.title.localeCompare(b.fm.title));
+const feed = posts.filter(p => p.section !== 'log' && p.section !== 'workbench' && !GARDEN.includes(p.section));
+// Everything but the garden: what the archive is for.
+const dated = posts.filter(p => !GARDEN.includes(p.section));
 const logs = posts.filter(p => p.section === 'log');
 const bench = posts.filter(p => p.section === 'workbench');
 const BENCH_INTRO = 'What I am building and tinkering with, written most days. Small or big, as it happened.';
-const usedSections = SECTIONS.filter(([id]) => posts.some(p => p.section === id));
+const usedSections = SECTIONS.filter(([id]) => dated.some(p => p.section === id));
+
+// "Linked from": every published page that links to this one, worked out from the [[links]] in the notes.
+const linkedFrom = new Map(notes.map(n => [n.slug, new Set()]));
+for (const n of notes) outsideCode(n.body, s => {
+  for (const [, t] of s.matchAll(/(?<!!)\[\[([^\]|#\\]+)/g)) { const to = resolve(t); if (to !== n.slug) linkedFrom.get(to).add(n.slug); }
+  return s;
+});
+const backlinks = n => [...linkedFrom.get(n.slug)].map(s => bySlug[s]).filter(x => x.name !== 'index')
+  .sort((a, b) => a.fm.title.localeCompare(b.fm.title));
 
 // Every note in projects/ is a project page. A note with `lab:` is one of the Agent Labs.
 const projectNotes = notes.filter(n => n.rel.startsWith('projects/') && n.name !== 'index');
@@ -321,6 +336,11 @@ const postRow = p => `<a class="post-row" href="${url(p.slug)}" data-s="${p.sect
   ${p.fm.summary ? `<p class="dek">${typo(p.fm.summary)}</p>` : ''}<div class="meta">${meta(p)}</div></div>
   ${p.pic ? `<img class="thumb" src="${p.pic}" alt="" loading="lazy">` : ''}</a>`;
 
+// A garden note in a list: its title and its one line. No dates: these get better over time, not older.
+const noteRow = p => `<a class="row" href="${url(p.slug)}"><h3>${typo(p.fm.title)}</h3>${p.fm.kind === 'map' ? '<span class="meta">Map</span>' : ''}
+  ${p.fm.summary || p.fm.what ? `<p>${typo(p.fm.summary || p.fm.what)}</p>` : ''}</a>`;
+const linkedFromBlock = p => { const l = backlinks(p); return l.length ? `<section class="linked"><div class="sec-head"><h2>Linked from</h2></div>${l.map(noteRow).join('')}</section>` : ''; };
+
 const featured = p => `<a class="featured" href="${url(p.slug)}">
   ${p.pic ? `<img class="cover" src="${p.pic}" alt="">` : ''}
   <div class="kicker">${esc(p.sectionName)}</div><h2>${typo(p.fm.title)}</h2>
@@ -362,12 +382,14 @@ function homePage() {
       ${bench.slice(0, 3).map(postRow).join('')}</section>` : ''}
     ${feed.length ? `<section class="latest">${featured(feed[0])}
       ${feed.slice(1, 6).map(postRow).join('')}
-      ${posts.length > 6 ? `<a class="more" href="/archive/">See all posts →</a>` : ''}</section>` : ''}
+      ${feed.length > 6 ? `<a class="more" href="/archive/">See all posts →</a>` : ''}</section>` : ''}
     ${labs.length ? `<section id="labs"><div class="sec-head"><h2>Agent Labs</h2><a href="/projects/">All projects →</a></div>
       ${labsIntro() ? `<p class="sec-intro">${typo(labsIntro())}</p>` : ''}
       <div class="labs">${labs.map(labRow).join('')}</div></section>` : ''}
     ${projects.length || repos.length ? `<section><div class="sec-head"><h2>${labs.length ? 'After the labs' : 'Projects'}</h2></div>
       ${projects.map(projectRow).join('')}${repos.map(repoRow).join('')}</section>` : ''}
+    ${garden.length ? `<section><div class="sec-head"><h2>Notes</h2><a href="/notes/">All notes →</a></div>
+      ${garden.slice(0, 3).map(noteRow).join('')}</section>` : ''}
     ${logs.length ? `<section><div class="sec-head"><h2>Build log</h2><a href="/archive/#log">All entries →</a></div>
       ${logs.slice(0, 3).map(postRow).join('')}</section>` : ''}
   </div>`;
@@ -377,7 +399,7 @@ function archivePage() {
   return `<div class="col">
     <h1>Archive</h1>
     ${usedSections.length > 1 ? `<div class="chips"><button type="button" data-s="" class="on">All</button>${usedSections.map(([id, name]) => `<button type="button" data-s="${id}">${esc(name)}</button>`).join('')}</div>` : ''}
-    <div class="list">${posts.map(postRow).join('')}</div>
+    <div class="list">${dated.map(postRow).join('')}</div>
   </div>
   <script>
   const chips = [...document.querySelectorAll('.chips button')], rows = [...document.querySelectorAll('.list .post-row')];
@@ -393,12 +415,12 @@ function archivePage() {
 
 // /writing/ and /notes/: one section's posts, with the intro from its index note.
 function sectionPage(note, ids) {
-  const list = posts.filter(p => ids.includes(p.section));
+  const list = dated.filter(p => ids.includes(p.section)), grows = garden.filter(p => ids.includes(p.section));
   return `<div class="col">
     <h1>${esc(note.fm.headline || note.fm.title)}</h1>
     ${note.body.trim() ? `<div class="prose lede">${md(note.body)}</div>` : ''}
-    <div class="list">${list.map(postRow).join('')}</div>
-    ${posts.length ? `<p class="small more"><a href="/archive/">All posts →</a></p>` : ''}
+    <div class="list">${grows.map(noteRow).join('')}${list.map(postRow).join('')}</div>
+    ${dated.length ? `<p class="small more"><a href="/archive/">All posts →</a></p>` : ''}
   </div>`;
 }
 
@@ -441,10 +463,24 @@ function projectPage(p) {
     <div class="prose">${md(p.body)}</div>
     ${write.length ? `<section><div class="sec-head"><h2>Write-ups</h2></div>${write.map(postRow).join('')}</section>` : ''}
     ${log.length ? `<section><div class="sec-head"><h2>Build log</h2></div>${log.map(postRow).join('')}</section>` : ''}
+    ${linkedFromBlock(p)}
     ${projects.length > 1 || repos.length ? `<section><div class="sec-head"><h2>More projects</h2><a href="/projects/">All projects →</a></div>
       ${projects.filter(x => x !== p).map(projectRow).join('')}${repos.map(repoRow).join('')}</section>` : ''}
     <p class="small more"><a href="/about/">About me →</a></p>
   </div>`;
+}
+
+// A garden note: no byline, no newsletter box. It ends with the notes that link to it, so there's always a next click.
+function notePage(p) {
+  const { html } = render(p.body);
+  return `<article class="col post note">
+    <div class="kicker"><a href="/notes/">Notes</a>${p.fm.kind === 'map' ? ' · Map' : ''}</div>
+    <h1>${typo(p.fm.title)}</h1>
+    ${p.fm.summary ? `<p class="subtitle">${typo(p.fm.summary)}</p>` : ''}
+    <div class="prose">${html}</div>
+    ${linkedFromBlock(p)}
+    <p class="small more"><a href="/notes/">All notes →</a></p>
+  </article>`;
 }
 
 // One post: write-up, lab, system design, concept, coding problem or build log entry.
@@ -463,6 +499,7 @@ function postPage(p) {
     ${p.fm.cover ? `<figure class="hero"><img src="${p.pic}" alt=""></figure>` : ''}
     ${toc.length >= 4 && minutes(p.body) >= 5 && p.fm.toc !== false ? `<details class="toc"><summary>Contents</summary><ol>${toc.map(h => `<li><a href="#${h.id}">${h.text}</a></li>`).join('')}</ol></details>` : ''}
     <div class="prose">${html}</div>
+    ${linkedFromBlock(p)}
     ${subscribeBox()}
     ${newer || older ? `<nav class="pager">${older ? `<a href="${url(older.slug)}"><small>← Older</small>${esc(older.fm.title)}</a>` : '<span></span>'}${newer ? `<a href="${url(newer.slug)}"><small>Newer →</small>${esc(newer.fm.title)}</a>` : ''}</nav>` : ''}
   </article>`;
@@ -480,7 +517,7 @@ function plainPage(note) {
 
 const CSS = fs.readFileSync('style.css', 'utf8');
 // Archive stays out of the menu until something is published.
-const NAV = [['Workbench', '/workbench/', bench.length], ['Archive', '/archive/', posts.length], ['Projects', '/projects/', 1], ['Library', '/library/', 1], ['About', '/about/', 1]]
+const NAV = [['Workbench', '/workbench/', bench.length], ['Archive', '/archive/', dated.length], ['Projects', '/projects/', 1], ['Notes', '/notes/', garden.length], ['Library', '/library/', 1], ['About', '/about/', 1]]
   .filter(([, , n]) => n);
 
 function layout({ title, active, main, description, image, article, path: here }) {
@@ -560,7 +597,8 @@ for (const n of notes) {
   else if (n.rel.startsWith('projects/')) { main = projectPage(n); active = '/projects/'; }
   else if (n.slug === 'writing') { main = sectionPage(n, ['writing']); active = '/archive/'; }
   else if (n.slug === 'workbench') { main = sectionPage(n, ['workbench']); active = '/workbench/'; }
-  else if (n.slug === 'notes') { main = sectionPage(n, ['labs', 'system-design', 'concepts', 'coding', 'notes']); active = '/archive/'; }
+  else if (n.slug === 'notes') { main = sectionPage(n, ['labs', 'system-design', 'concepts', 'coding', 'notes']); active = '/notes/'; }
+  else if (GARDEN.includes(n.section)) { main = notePage(n); active = '/notes/'; }
   else if (n.section) { main = postPage(n); active = n.section === 'workbench' ? '/workbench/' : '/archive/'; }
   else { main = plainPage(n); active = `/${n.slug}/`; }
   const title = n.slug === '' ? BRAND : n.rel.startsWith('projects/') && n.name !== 'index' ? nameOf(n) : n.fm.title;
@@ -568,10 +606,12 @@ for (const n of notes) {
 }
 if (bench.length && !bySlug['workbench']) emit('workbench', layout({ title: 'Workbench', active: '/workbench/', path: '/workbench/', description: BENCH_INTRO,
   main: sectionPage({ fm: { headline: 'Workbench' }, body: BENCH_INTRO }, ['workbench']) }));
-if (posts.length) emit('archive', layout({ title: 'Archive', active: '/archive/', main: archivePage(), path: '/archive/' }));
+if (dated.length) emit('archive', layout({ title: 'Archive', active: '/archive/', main: archivePage(), path: '/archive/' }));
 fs.writeFileSync(path.join(OUT, '404.html'),
   layout({ title: 'Not found', main: `<div class="col"><h1>Nothing here.</h1><p class="lede"><a href="/">Back to the start →</a></p></div>` }));
 fs.writeFileSync(path.join(OUT, '.nojekyll'), '');
+// The menu, for the library (its own repository) to show the same one. publish.sh hands it over.
+fs.writeFileSync(path.join(OUT, 'nav.json'), JSON.stringify(NAV.map(([title, url]) => ({ title, url }))) + '\n');
 
 // Images, the avatar (header, bylines, link previews) and the home page banner
 fs.copyFileSync('avatar.jpg', path.join(OUT, 'avatar.jpg'));
@@ -582,7 +622,7 @@ if (Object.keys(assets).length) fs.mkdirSync(path.join(OUT, 'assets'), { recursi
 for (const [name, file] of Object.entries(assets)) fs.copyFileSync(file, path.join(OUT, 'assets', name));
 
 // Sitemap and robots.txt, so search engines find every page
-const pages = [...notes.filter(n => !emptySection(n)).map(n => [url(n.slug), n.fm.date]), ...(posts.length ? [['/archive/']] : []), ...(bench.length && !bySlug['workbench'] ? [['/workbench/']] : [])];
+const pages = [...notes.filter(n => !emptySection(n)).map(n => [url(n.slug), n.fm.date]), ...(dated.length ? [['/archive/']] : []), ...(bench.length && !bySlug['workbench'] ? [['/workbench/']] : [])];
 fs.writeFileSync(path.join(OUT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${pages.map(([u, d]) => `<url><loc>${SITE}${u}</loc>${/^\d{4}-\d{2}-\d{2}/.test(String(d ?? '')) ? `<lastmod>${String(d).slice(0, 10)}</lastmod>` : ''}</url>`).join('\n')}

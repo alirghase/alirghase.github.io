@@ -13,4 +13,7 @@ system design and technical problems.
   `Workbench/` goes to `/workbench/` (latest three on the home page, "From the workbench"), `Posts/` to `/writing/`. After the push,
   `mark-published.mjs` sets the vault notes to `status: published`. `./publish.sh --public-only` publishes just
   this folder on top of what's in `content/`, for when the Personal Vault isn't to hand.
+- The notes garden: `.garden` (not committed) holds the path of one folder of linked notes in another vault. `collect.mjs --garden`
+  publishes only its concept notes (`type: permanent`) and maps (`type: hub`) marked `publish: true`, to `/notes/`. Every page
+  ends with "Linked from", worked out from the `[[links]]`. Each build writes the menu to `nav.json`, which the library copies.
 - GitHub Actions builds and deploys to GitHub Pages on every push to `main`.

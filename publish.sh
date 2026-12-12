@@ -61,6 +61,14 @@ if [ -z "$PUBLIC_ONLY" ]; then
   IMAGES+=("$(dirname "${SRC%/}")")
 fi
 
+# 1a. The garden: one folder of linked notes from another vault (its path is in .garden, not committed).
+#     Only notes with publish: true, and only concept notes and maps of them.
+if [ -z "$PUBLIC_ONLY" ] && [ -s .garden ]; then
+  GARDEN="$(head -n1 .garden)"; GARDEN="${GARDEN/#\~/$HOME}"
+  node collect.mjs --garden "$GARDEN"
+  IMAGES+=("$GARDEN")
+fi
+
 # 1b. The Career Vault's public folder: only notes with status: ready or published.
 if [ -n "$PUB" ]; then
   node collect-public.mjs "$PUB"
@@ -115,6 +123,8 @@ LIB="$( [ -s .library ] && head -n1 .library || echo ../library )"
 LIB="${LIB/#\~/$HOME}"
 if [ -x "$LIB/publish.sh" ]; then
   echo "Library:"
+  # The library shows the same menu as the site.
+  [ -d "$LIB/data" ] && cp public/nav.json "$LIB/data/nav.json"
   (cd "$LIB" && ./publish.sh ${DRY:+--dry-run})
 else
   echo "Library: skipped (no publish.sh in $LIB; put the library's folder in .library)."
