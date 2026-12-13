@@ -1,9 +1,8 @@
 // Runs before every publish (see publish.sh). Copies the notes from the Career Vault's public folder
-// (Writing/Public/) into content/. Only that one folder is read, and only notes whose properties say
-// `status: ready` or `status: published` go out. Anything else (draft, review, no status) stays private.
-//   Writing/Public/Workbench/  →  content/workbench/ (short entries on what I'm building, micro or major;
-//                                                   Daily log/, the folder's first name, still works)
-//   Writing/Public/Posts/      →  content/writing/   (full write-ups)
+// (Writing/Public/) into content/. Only that one folder is read, and only finished articles go out:
+//   Writing/Public/Posts/  →  content/writing/   (notes whose properties say status: ready or published)
+// Anything else stays private: drafts, notes in review, notes with no status, and everything in
+// Workbench/ (or the older Daily log/), a private working log that never publishes, even when marked ready.
 // A note named "2026-12-11 Retries in llm.py" gets the title "Retries in llm.py" and the date 2026-12-11,
 // unless its properties set title: or date:. Only title, date, summary, cover and toc are kept; every other
 // property (tags, status, links to private notes) stays in the vault.
@@ -22,7 +21,8 @@ const READY = '.public-ready.json';
 const fail = msg => { console.error(`STOP: ${msg}`); process.exit(1); };
 if (!PUBLIC || !fs.existsSync(PUBLIC)) fail(`the public folder "${PUBLIC ?? ''}" was not found.`);
 
-const SECTION = { Workbench: 'workbench', 'Daily log': 'workbench', Posts: 'writing' };
+const SECTION = { Posts: 'writing' };
+const PRIVATE = new Set(['Workbench', 'Daily log']);
 const GO = new Set(['ready', 'published']);
 const KEEP = ['title', 'date', 'summary', 'cover', 'toc'];
 const ymd = d => d.toISOString().slice(0, 10);
@@ -60,8 +60,9 @@ for (const file of walk(PUBLIC)) {
   if (fm.draft === true) { held.push(`${rel} (draft: true)`); continue; }
 
   const top = rel.split(path.sep)[0];
+  if (PRIVATE.has(top)) { if (status === 'ready') held.push(`${rel} (${top}/ stays private)`); continue; }
   const dir = SECTION[top];
-  if (!dir || top === rel) { errors.push(`${rel} is marked ${status} but isn't in Workbench/ or Posts/. Move it into one of them.`); continue; }
+  if (!dir || top === rel) { errors.push(`${rel} is marked ${status} but isn't in Posts/. Move it there to publish it.`); continue; }
 
   // "2026-12-11 Retries in llm.py": the date and the title come from the name.
   const file_name = path.basename(file, '.md');
