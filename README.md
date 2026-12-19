@@ -1,7 +1,11 @@
-# alirghase.github.io
+# Professional site
 
-My professional site: the products I've built, write-ups of what I measured, and notes on
-system design and technical problems.
+[Visit the site](https://alirghase.github.io/)
+
+My portfolio of software projects, technical write-ups and notes on system design.
+This repository contains the publishing tools and site source.
+
+## Publishing workflow
 
 - The pages are written as Obsidian notes. `publish.sh` copies them into `content/`; `collect.mjs` adds notes from
   elsewhere in the vault marked `publish: true` with a type the site knows (the type picks the section);
