@@ -6,8 +6,8 @@ I co-authored these papers while studying applied mathematics and computer scien
 
 ## Dementia biomarkers
 
-[Machine learning and sex differences in dementia biomarkers](https://doi.org/10.1177/25424823251317177) · *Journal of Alzheimer’s Disease Reports*
+[Machine learning and sex differences in dementia biomarkers](https://pubmed.ncbi.nlm.nih.gov/40034518/#abstract) · *Journal of Alzheimer’s Disease Reports*
 
 ## Circadian genes and depression
 
-[Circadian genes and depression in UK Biobank participants](https://doi.org/10.1016/j.psychres.2024.115948) · *Psychiatry Research*
+[Circadian genes and depression in UK Biobank participants](https://pubmed.ncbi.nlm.nih.gov/38788553/#abstract) · *Psychiatry Research*
