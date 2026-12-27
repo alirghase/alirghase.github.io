@@ -54,7 +54,7 @@ function readNote(file) {
   return { rel, slug, fm, body, name, base: name === 'index' ? path.basename(slug) || 'index' : name };
 }
 
-const notes = walk(SRC, n => n.endsWith('.md')).map(readNote).filter(n => !n.fm.draft);
+const notes = walk(SRC, n => n.endsWith('.md')).map(readNote).filter(n => !n.fm.draft && (n.rel === 'index' || /^(journal|writing)\//.test(n.rel) && n.name !== 'index'));
 const bySlug = {};
 for (const n of notes) {
   if (bySlug[n.slug] !== undefined) throw new Error(`"${n.rel}" and "${bySlug[n.slug].rel}" would have the same web address. Rename one.`);
@@ -223,6 +223,7 @@ function picture(n) {
 // ---------- data ----------
 
 const home = bySlug[''];
+home.fm.lede = home.fm.title;
 const SUBSCRIBE = home.fm.subscribe; // a newsletter sign-up link, once there is one
 const NEWSLETTER = home.fm.newsletter;
 
@@ -235,6 +236,7 @@ const SECTIONS = [
   ['concepts', 'Concepts', 'notes/concepts/'],
   ['coding', 'Coding', 'notes/coding/'],
   ['notes', 'Notes', 'notes/'],
+  ['journal', 'Journal', 'journal/'],
   ['log', 'Build log', 'log/'],
 ];
 const posts = notes
@@ -305,7 +307,6 @@ const labRow = l => {
   return `<a class="lab" href="${url(l.slug)}">
   <div class="lab-no">${esc(fm.lab)}</div>
   <div class="lab-main">
-    <div class="kicker">${esc(fm.skill || '')}${fm.field ? ` · ${esc(fm.field)}` : ''}</div>
     <h3>${esc(nameOf(l))}</h3>
     <p class="lab-q">${typo(fm.title)}</p>
     <div class="lab-result${measured ? '' : ' pending'}">
@@ -318,7 +319,6 @@ const labRow = l => {
 
 // A post in a list: section, title, subtitle, date, and its picture on the right.
 const postRow = p => `<a class="post-row" href="${url(p.slug)}" data-s="${p.section}">
-  <div><div class="kicker">${esc(p.sectionName)}</div><h3>${typo(p.fm.title)}</h3>
   ${p.fm.summary ? `<p class="dek">${typo(p.fm.summary)}</p>` : ''}<div class="meta">${meta(p)}</div></div>
   ${p.pic ? `<img class="thumb" src="${p.pic}" alt="" loading="lazy">` : ''}</a>`;
 
@@ -329,7 +329,6 @@ const linkedFromBlock = p => { const l = backlinks(p); return l.length ? `<secti
 
 const featured = p => `<a class="featured" href="${url(p.slug)}">
   ${p.pic ? `<img class="cover" src="${p.pic}" alt="">` : ''}
-  <div class="kicker">${esc(p.sectionName)}</div><h2>${typo(p.fm.title)}</h2>
   ${p.fm.summary ? `<p class="dek">${typo(p.fm.summary)}</p>` : ''}<div class="meta">${meta(p)}</div></a>`;
 
 // A project's skills box: the core skills it builds, from `skills:` in its properties.
@@ -544,37 +543,27 @@ function notePage(p) {
   const progress = step >= 0 && searchPath.every(slug => garden.includes(bySlug[slug]))
     ? ` · Retrieval · ${step + 1} of ${searchPath.length}` : '';
   const { html } = render(p.body);
-  return `<div class="note-layout"><article class="col post note">
-    <div class="kicker"><a href="/notes/">Notes</a>${p.fm.kind === 'map' ? ' · Map' : ''}${progress}</div>
+  return `<article class="col post note">
     <h1>${typo(p.fm.title)}</h1>
     ${p.fm.summary ? `<p class="subtitle">${typo(p.fm.summary)}</p>` : ''}
     <div class="prose">${html}</div>
     ${searchExample(p.slug)}
     ${linkedFromBlock(p)}
     ${searchGuide(p)}
-    <p class="small more"><a href="/notes/">All notes →</a></p>
-  </article><aside class="garden-aside"><h2>Explore the notes</h2>${garden.filter(n => n !== p).map(n => `<a href="${url(n.slug)}">${typo(n.fm.title)}</a>`).join('')}</aside></div>`;
+  </article>`;
 }
 
 // One post: write-up, lab, system design, concept, coding problem or build log entry.
 function postPage(p) {
-  const proj = projectOf(p);
   const { html, toc } = render(p.body);
-  const same = posts.filter(x => x.section === p.section);
-  const i = same.indexOf(p), newer = same[i - 1], older = same[i + 1];
   return `<article class="col post">
-    <div class="kicker">${proj ? `<a href="${url(proj.slug)}">${esc(nameOf(proj))}</a> · ` : ''}<a href="/archive/#${p.section}">${esc(p.sectionName)}</a></div>
+    <time datetime="${esc(p.fm.date)}">${entryDate(p)}</time>
     <h1>${typo(p.fm.title)}</h1>
-    ${p.fm.summary ? `<p class="subtitle">${typo(p.fm.summary)}</p>` : ''}
-    <div class="byline">
-      <div><div class="author">${BRAND}</div><div class="meta">${meta(p)}</div></div>
-      <button type="button" class="share" data-url="${SITE}${url(p.slug)}">Copy link</button></div>
     ${p.fm.cover ? `<figure class="hero"><img src="${p.pic}" alt=""></figure>` : ''}
     ${toc.length >= 4 && minutes(p.body) >= 5 && p.fm.toc !== false ? `<details class="toc"><summary>Contents</summary><ol>${toc.map(h => `<li><a href="#${h.id}">${h.text}</a></li>`).join('')}</ol></details>` : ''}
     <div class="prose">${html}</div>
     ${linkedFromBlock(p)}
-    ${subscribeBox()}
-    ${newer || older ? `<nav class="pager">${older ? `<a href="${url(older.slug)}"><small>← Older</small>${esc(older.fm.title)}</a>` : '<span></span>'}${newer ? `<a href="${url(newer.slug)}"><small>Newer →</small>${esc(newer.fm.title)}</a>` : ''}</nav>` : ''}
+    
   </article>`;
 }
 
@@ -586,9 +575,30 @@ function plainPage(note) {
 // ---------- layout ----------
 
 const CSS = ['style.css', 'article.css', 'workshop.css'].map(file => fs.readFileSync(file, 'utf8')).join('\n');
-// Archive stays out of the menu until something is published.
-const NAV = [['Workbench', '/workbench/', bench.length], ['Archive', '/archive/', dated.length], ['Engineering', '/projects/', 1], ['Notes', '/notes/', garden.length], ['Research', '/research/', 1]]
-  .filter(([, , n]) => n);
+function entryDate(p) {
+  return new Date(p.fm.date).toLocaleDateString('en-GB', { day:'numeric', month:'short', year:'2-digit', timeZone:'UTC' });
+}
+function journalIndex() {
+  const rows = posts.map(p => `<a class="entry" href="${url(p.slug)}"><time datetime="${esc(p.fm.date)}">${entryDate(p)}</time><span>${typo(p.fm.title)}</span></a>`);
+  return `<div class="simplelog">${rows.join('')}</div>`;
+}
+const diaryStyle=`<style>
+:root:not([data-theme=dark]){--paper:#faf8f3;--text:#24221f;--muted:#786e60;--divider:#dcd7ca;--signal:#ac4628}
+body,body header.top{background:var(--paper);color:var(--text)}
+body :is(header.top,main#main-content) .wrap{width:min(658px,100% - 44px);max-width:658px;margin-inline:auto;padding:0}
+body header.top{position:static;border:0;margin:clamp(48px,10vh,110px) auto 48px;padding:0}
+body header.top .brand{margin:0;font:normal 32px/1.3 Georgia,serif;letter-spacing:-1px}
+body header.top a.brand{font-size:21px;letter-spacing:-.4px}
+body main#main-content{padding:0 0 5rem}
+.simplelog a.entry{display:grid;grid-template-columns:104px minmax(0,1fr);align-items:baseline;color:inherit;text-decoration:none;padding:21px 0;border-top:1px solid var(--divider)}
+.simplelog .entry span{font:22px/1.35 Georgia,serif;overflow-wrap:anywhere}
+.simplelog .entry:is(:hover,:focus-visible) span,.prose a{color:var(--signal);text-decoration:underline;text-underline-offset:4px}
+.entry time,article.post>time{font:12px/1.6 ui-monospace,monospace;color:var(--muted)}
+main article.post{margin:0;padding:0}
+main article.post h1{font:normal clamp(30px,5vw,41px)/1.15 Georgia,serif;margin:12px 0 32px}
+main article.post .prose{font:19px/1.68 Georgia,serif}
+@media(max-width:520px){.simplelog a.entry{grid-template-columns:1fr;gap:6px}body header.top .brand{font-size:27px}}
+</style>`;
 
 function layout({ title, active, main, description, image, article, path: here }) {
   const desc = description || home.fm.lede;
@@ -600,7 +610,7 @@ function layout({ title, active, main, description, image, article, path: here }
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(title === BRAND ? BRAND + ' · Machine learning engineer' : `${title} · ${BRAND}`)}</title>
+<title>${esc(title === BRAND ? home.fm.title : `${title} · ${BRAND}`)}</title>
 <meta name="description" content="${esc(desc)}">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(desc)}">
@@ -622,16 +632,16 @@ if (!('onpageswap' in window) && !matchMedia('(prefers-reduced-motion: reduce)')
   document.documentElement.classList.add('fallback-motion');
 }
 </script>
-</head>
+${diaryStyle}</head>
 <body>
 <a class="skip-link" href="#main-content">Skip to content</a>
 <header class="top"><div class="wrap">
-  <a class="brand" href="/" aria-label="Ali, home"><span class="brand-name">${BRAND}</span></a>
-  <nav class="nav" aria-label="Main navigation">${NAV.map(([t, u]) => `<a href="${u}"${active === u ? ' class="active" aria-current="page"' : ''}>${t}</a>`).join('')}
-    <button class="theme" id="theme" aria-label="Dark mode"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.75a6.25 6.25 0 0 1 0 12.5z" fill="currentColor"/></svg></button>${feed.length ? follow('btn small-btn') : ''}</nav>
+  ${main.includes('class="simplelog"') ? '<h1 class="brand" style="margin:0">Ali Reza Ghasemi</h1>' : '<a class="brand" href="/">← Ali Reza Ghasemi</a>'}
+  <div class="nav">
+    <button class="theme" id="theme" aria-label="Dark mode"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.75a6.25 6.25 0 0 1 0 12.5z" fill="currentColor"/></svg></button></div>
 </div></header>
 <main id="main-content" tabindex="-1"><div class="wrap">${main}</div></main>
-<footer><div class="wrap"><span>© ${new Date().getFullYear()} ${BRAND}</span><span>${feed.length ? `<a href="/feed.xml">RSS</a> · ` : ''}<a href="${LINKEDIN}">Connect on LinkedIn ↗</a></span></div></footer>
+
 <script>
 // Keep the current archive filter and article fragment intact.
 document.querySelector('.skip-link').addEventListener('click', event => {
@@ -684,26 +694,28 @@ const emptySection = n => ({ writing: ['writing'], notes: ['labs', 'system-desig
 for (const n of notes) {
   if (emptySection(n)) continue;
   let main, active = '';
-  if (n.slug === '') main = homePage();
+  if (n.slug === '') { main = journalIndex(); active = '/'; }
   else if (n.slug === 'projects') { main = projectsPage(n); active = '/projects/'; }
   else if (n.rel.startsWith('projects/')) { main = projectPage(n); active = '/projects/'; }
   else if (n.slug === 'writing') { main = sectionPage(n, ['writing']); active = '/archive/'; }
   else if (n.slug === 'workbench') { main = sectionPage(n, ['workbench']); active = '/workbench/'; }
   else if (n.slug === 'notes') { main = sectionPage(n, ['labs', 'system-design', 'concepts', 'coding', 'notes']); active = '/notes/'; }
   else if (GARDEN.includes(n.section)) { main = notePage(n); active = '/notes/'; }
-  else if (n.section) { main = postPage(n); active = n.section === 'workbench' ? '/workbench/' : '/archive/'; }
+  else if (n.section) { main = postPage(n); active = n.section === 'journal' ? '/journal/' : n.section === 'workbench' ? '/workbench/' : '/archive/'; }
   else { main = plainPage(n); active = `/${n.slug}/`; }
   const title = n.slug === '' ? BRAND : n.rel.startsWith('projects/') && n.name !== 'index' ? nameOf(n) : n.fm.title;
   emit(n.slug, layout({ title, active, main, description: n.fm.summary || n.fm.what || n.fm.lede, image: n.pic, article: !!n.section, path: url(n.slug) }));
 }
 if (bench.length && !bySlug['workbench']) emit('workbench', layout({ title: 'Workbench', active: '/workbench/', path: '/workbench/', description: BENCH_INTRO,
   main: sectionPage({ fm: { headline: 'Workbench' }, body: BENCH_INTRO }, ['workbench']) }));
-if (dated.length) emit('archive', layout({ title: 'Archive', active: '/archive/', main: archivePage(), path: '/archive/' }));
+if (bySlug.journal) throw new Error('The Journal landing page is generated automatically.');
+emit('journal', layout({title:BRAND,active:'/',path:'/journal/',main:journalIndex()}));
+
 fs.writeFileSync(path.join(OUT, '404.html'),
   layout({ title: 'Not found', main: `<div class="col"><h1>Nothing here.</h1><p class="lede"><a href="/">Back to the start →</a></p></div>` }));
 fs.writeFileSync(path.join(OUT, '.nojekyll'), '');
 // The menu, for the library (its own repository) to show the same one. publish.sh hands it over.
-fs.writeFileSync(path.join(OUT, 'nav.json'), JSON.stringify(NAV.map(([title, url]) => ({ title, url }))) + '\n');
+fs.writeFileSync(path.join(OUT, 'nav.json'), JSON.stringify([{title:BRAND,url:'/'}]) + '\n');
 
 // Google Search Console's ownership file(s), served at the site root
 for (const f of fs.readdirSync('.').filter(f => /^google[0-9a-f]+\.html$/.test(f))) fs.copyFileSync(f, path.join(OUT, f));
@@ -711,7 +723,7 @@ if (Object.keys(assets).length) fs.mkdirSync(path.join(OUT, 'assets'), { recursi
 for (const [name, file] of Object.entries(assets)) fs.copyFileSync(file, path.join(OUT, 'assets', name));
 
 // Sitemap and robots.txt, so search engines find every page
-const pages = [...notes.filter(n => !emptySection(n)).map(n => [url(n.slug), n.fm.date]), ...(dated.length ? [['/archive/']] : []), ...(bench.length && !bySlug['workbench'] ? [['/workbench/']] : [])];
+const pages = [['/journal/'],...notes.filter(n => !emptySection(n)).map(n => [url(n.slug), n.fm.date]),  ...(bench.length && !bySlug['workbench'] ? [['/workbench/']] : [])];
 fs.writeFileSync(path.join(OUT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${pages.map(([u, d]) => `<url><loc>${SITE}${u}</loc>${/^\d{4}-\d{2}-\d{2}/.test(String(d ?? '')) ? `<lastmod>${String(d).slice(0, 10)}</lastmod>` : ''}</url>`).join('\n')}
@@ -729,20 +741,11 @@ ${feed.map(p => `<item><title>${x(p.fm.title)}</title><link>${SITE}${url(p.slug)
 `);
 
 // Old addresses forward to /projects/ so links people saved still work.
-const REDIRECTS = {
-  'about': '/research/',
-  'site-preview': '/',
-  'roadmap': '/projects/',
-  'now': '/',
-  'daily': '/',
-  'projects/invader-kitchen': '/projects/',
-  'log/invader-kitchen/2026-11-01': '/projects/',
-  'projects/edulis': '/projects/',
-  'log/edulis/2026-11-01': '/projects/',
-};
+const REDIRECTS = Object.fromEntries(['archive','about','now','daily','projects','notes','research','site-preview','roadmap'].map(k=>[k,'/']));
 for (const [from, to] of Object.entries(REDIRECTS)) {
   fs.mkdirSync(path.join(OUT, from), { recursive: true });
   fs.writeFileSync(path.join(OUT, from, 'index.html'),
     `<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=${to}"><link rel="canonical" href="${SITE}${to}"><title>${BRAND}</title><a href="${to}">${BRAND}</a>`);
 }
 console.log(`Built ${notes.length} notes and ${Object.keys(assets).length} images into ${OUT}/.`);
+
